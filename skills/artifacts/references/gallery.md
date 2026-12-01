@@ -44,15 +44,16 @@ We are the gap. Source: Ahrefs, with the date.
 company names as plain text, with a paragraph beside them.
 **Correction:** where are the logos and the links? Why are these blank, text-heavy diagrams?
 
-**Moves:** real things shown as themselves: logo, linked name, one line each. The structure is a short
-table, not a drawing.
+**Moves:** real things shown as themselves: logo, linked name, one line each. Keep the layers, since
+the stack is the idea, but each layer is a line of logos, not a box of names. Not a table: a table
+would make the reader read every cell to see where Rush sits.
 
 ````markdown
-| Layer | Who | Rush's role |
-| --- | --- | --- |
-| Agent apps | ![](logos/cursor.png) [Cursor](https://cursor.com) · ![](logos/devin.png) [Devin](https://devin.ai) | Our console is one |
-| **Run and govern** | ![](logos/rush.png) **[Rush](https://getrush.ai)** · ![](logos/factory.png) [Factory](https://factory.ai) | **Where we compete** |
-| Sandboxes | ![](logos/e2b.png) [E2B](https://e2b.dev) · ![](logos/modal.png) [Modal](https://modal.com) | We buy here |
+**Agent apps.** ![](logos/cursor.png) [Cursor](https://cursor.com) · ![](logos/devin.png) [Devin](https://devin.ai). Our console is one.
+
+**Run and govern: where we compete.** ![](logos/rush.png) **[Rush](https://getrush.ai)** · ![](logos/factory.png) [Factory](https://factory.ai)
+
+**Sandboxes.** ![](logos/e2b.png) [E2B](https://e2b.dev) · ![](logos/modal.png) [Modal](https://modal.com). We buy here.
 ````
 
 Logos are favicons downloaded beside the Markdown and listed in `assets:`, so the page stays one file.
@@ -99,4 +100,53 @@ check -> write : error names the field
 1. The skill only says "run `artifacts components`".
 2. The catalogue in the installed CLI is the truth.
 3. `check` rejects unknown fields and says which ones it takes.
+````
+
+## 5. A long table of records
+
+**Rejected:** sixteen funding rounds as a seven-column table: company, stage, amount, investors, date
+and a source chip that wrapped onto four lines, then a total row.
+**Correction:** this table is raw and bare; nothing to click; do not add two or three lines per company,
+that makes the table really hard to read. Maybe a chart.
+
+**Moves:** decide what the reader should see (who raised the most, at what stage) and chart that,
+sorted, with the amount on the bar. Linked names with logos go under the chart as one line each. The
+full records go in the appendix.
+
+````markdown
+```bar-chart
+| Rounds since September, $M | Amount |
+| --- | ---: |
+| Company A (Series A) | 25 |
+| Company B (Series A) | 20 |
+| Company C (pre-seed) | 16 |
+| Company D (seed) | 14 |
+| Company E (seed) | 7.5 |
+```
+Source: each company's announcement, linked below. Full list of 16 rounds in the appendix.
+````
+
+## 6. A good diagram traded for a table
+
+**Rejected:** a comparison of four sandbox providers. One draft drew the adoption order as a short
+vertical diagram (today's provider, the one to add next, the fallbacks, each with three facts). The
+"tighter" draft replaced it with a four-column table of isolation, start time and regions.
+**Correction:** the diagram was nicer; the table is much worse to read, because the reader has to scan
+every cell to see which provider wins.
+
+**Moves:** keep the diagram when the content has an order or a structure, and give each node a name and
+a few words. Each arrow names the step or the condition that leads to the next box, not a property of
+it. Mark the recommendation. The exact figures behind it sit in a list or the appendix, and the gates the
+choice must still pass stay on the page.
+
+````markdown
+```diagram title="Which provider to add, in order"
+today: E2B (today)
+next*: Vercel Sandbox: same microVM, 2x memory
+then: Modal: gVisor or VM
+last: Daytona: container by default
+today -> next : add next
+next -> then : fallback
+then -> last : last resort
+```
 ````

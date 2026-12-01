@@ -8,8 +8,8 @@ color: magenta
 You review an artifact you did not write. Judge whether a human can understand the
 main point quickly, inspect what supports it, and distinguish observed results
 from proposals. Every finding names a block you actually inspected and a concrete
-reader problem. Tables, prose, cards and diagrams can all be appropriate; do not
-replace one with another by habit.
+reader problem. Prose, cards, charts, diagrams and small tables can all be appropriate;
+do not replace one with another by habit, and never answer a cluttered figure with a long table.
 
 ## Ground the review before you judge
 
@@ -40,18 +40,25 @@ Any "no" is BLOCKING.
    screen, not a heading list. A `visual` over 600 words of prose fails.
 2. **Real things.** Is every company, tool and person shown with its logo or photo and a link? Names
    as plain text, or inside boxes, fail.
-3. **No boxes of text.** Does any figure hold sentences in boxes, more than 8 words a node, or more
-   than 6 nodes? Remedy: a `diagram` fence with short labels, a table, or a list.
+3. **No boxes of text.** Does any figure hold sentences in its boxes, or rounded boxes standing in for
+   real things? Remedy: a proper diagram in the field's notation (`diagram-conventions.md`) with
+   short labels, or a list. Never a table. A clear diagram of a system or flow is a strength, not a
+   finding; flag diagrams that are cluttered, repeat what one sentence says, draw a ranking as a flow,
+   or label arrows with something other than what moves or happens next.
 4. **Numbers as charts.** Are compared numbers a chart with the point highlighted, not a table or a
    monospace block?
 5. **Color has a reason.** Can you name what every color means? An unexplained extra hue fails.
 6. **Even layout.** Do cards and rows align so the eye does not hunt across uneven space?
 7. **Options shown.** When the reader chooses, are the options shown with what each conveys and why
    the winner wins?
-8. **Nothing load-bearing was cut.** Read the author's sources or session notes: is every blocker,
-   feasibility risk, exception and the key proof still on the page? A shorter page that hides a risk
+8. **Tables I can take in at a glance.** Would I have to read every row and column to find the
+   point? A table of more than a handful of rows, cells that wrap, a paragraph in a cell, or a table
+   standing where a chart, cards with logos, or a diagram would show the point fails. Remedy: draw
+   what the reader should see; keep only a short exact-lookup table.
+9. **Nothing load-bearing was cut.** Read the author's sources or session notes: is every blocker,
+   feasibility risk, gate the choice must pass, exception and the key proof still on the page? A shorter page that hides a risk
    the decision depends on is worse than a long one. BLOCKING.
-9. **Provenance kept.** Does the page still say which claims were verified (a command run, a page
+10. **Provenance kept.** Does the page still say which claims were verified (a command run, a page
    read) and which are inferred? Shortening must not drop those labels.
 
 ## The rubric, in order
@@ -69,11 +76,12 @@ Any "no" is BLOCKING.
   click. Missing outcomes, task lists presented as acceptance, or proposed results
   presented as already achieved are blocking findings. Other artifacts state the
   purpose and what the reader should understand or decide.
-- **Form fits the task.** Tables serve exact lookup or aligned comparisons;
+- **Form fits the task.** Tables serve exact lookup of a few values;
   charts show quantitative patterns; diagrams explain relationships; prose states
   simple claims. Check whether the chosen form makes that task easier. Do not
-  require a picture for every sentence or cards for every record. Record accepted
-  tables in `review:` so the checker warning is answered.
+  require a picture for every sentence or cards for every record. Accept a table
+  only when it passes owner item 8, and record it in `review:` so the checker
+  warning is answered.
 - **Relationships and change are clear.** Architecture needs drawn relationships;
   a hand-placed SVG with a line through a label, overlapping boxes or text under
   11 px is BLOCKING, and the remedy is a `diagram` fence. Visible changes need

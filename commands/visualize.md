@@ -1,5 +1,5 @@
 ---
-description: Turn a concept, dataset, or finding into one visual page a busy human gets in a single scroll — the answer first, real things shown as themselves, charts for numbers, rendered with artifacts-cli.
+description: Turn a concept, dataset, or finding into one visual page a busy human gets in a single scroll — the answer first, real things shown as themselves, charts for numbers, a proper diagram for a system, rendered with artifacts-cli.
 argument-hint: "<what to visualize>"
 ---
 
@@ -17,27 +17,49 @@ If you cannot write the answer yet, you are not ready to draw.
 
 ## Pick the form by the job
 
-| The content is… | Use | Never |
-| --- | --- | --- |
-| Numbers compared across things | `bar-chart`, sorted; when one value is the problem and the fence cannot color it, use the status panel below | a table of numbers, a monospace block |
-| Numbers over time | `line-chart` | a list of dates |
-| Companies, products, people | a row or table with each one's **logo or photo and a link**, one line of what it is | names as plain text, boxes with names in them |
-| A UI, a page, a product | a real capture or clip (`gallery`, `video`) | a description of the screen |
-| A flow or system | a `diagram` fence, at most 6 boxes, a title of 1–4 words per box | boxes holding sentences |
-| Status of several things on several measures | a compact panel (inline SVG is fine) with gray for normal and one warning and one danger color, named in the caption | a one-color bar chart that hides which value is the problem |
-| Steps the reader does | a task list | paragraphs |
-| One claim | one sentence | a figure |
+- **Numbers compared across things:** a sorted `bar-chart`. When one value is the problem and the
+  fence cannot color it, use a small status panel (inline SVG) with gray for normal and one warning
+  and one danger color, named in the caption.
+- **Numbers over time:** a `line-chart`.
+- **A flow, a system, or what a change does:** one proper technical diagram in the notation an
+  engineer recognizes ([diagram-conventions.md](../skills/artifacts/references/diagram-conventions.md)):
+  short labels, labeled arrows, a one-line caption. For a change, current and proposed side by side.
+- **Companies, products, people:** each one as itself, with its logo or photo, a linked name and one
+  line of what it is, as cards or a short list.
+- **A UI, a page, a product:** a real capture or clip (`gallery`, `video`), not a description.
+- **Steps the reader does:** a task list.
+- **One claim:** one sentence. Not a figure.
 
-## Budgets cut prose, never substance
+### Tables are a last resort
+
+The reader cannot glance at a table. They have to read every row and column to find the point, and
+they have said so again and again. Before writing one, ask what the reader should see, then draw that:
+a ranking is a bar chart, a choice is a few cards with the winner marked, a structure is a diagram.
+
+Keep a table only for exact values the reader will look up, and then keep it small enough to take in
+at once: a handful of rows, short cells that never wrap, no paragraph in a cell. Anything longer goes
+in an appendix or an `explorer`. Never answer a cluttered diagram by turning it into a table.
+
+### Diagrams: one good one beats several
+
+A clear diagram is often the best figure on the page. Draw one when the content has structure (a
+flow, a boundary, a before and after); skip it when a sentence says the same thing. One or two per
+page is plenty. Every arrow says what moves or happens next ("calls", "writes", "if pause loses memory");
+an arrow labeled with a property of the box it points to is not a flow. A ranking is not a flow either:
+draw it as a sorted chart or a short list with the winner marked. What fails is a diagram with sentences
+in its boxes, rounded boxes standing in for real things, or arrows that mean nothing.
+
+## Cut prose, never substance
 
 Shorten by removing repetition and narration, never by dropping what the decision depends on. Every
-blocker, risk, condition or exception you found stays on the page, as one line each under a heading such as
+blocker, risk, gate the choice must pass ("pause keeps memory"), condition or exception you found stays on the page, as one line each under a heading such as
 "What could change this". Proof the reader would want (the one command output that shows it works) stays too.
 
-- Whole page: **under 600 words of prose**, not counting the risk lines and the proof. Background goes in a linked appendix.
-- A box, node or tile: **at most 8 words**. If it needs a sentence, it is not a box.
-- A table: **at most 7 rows and 4 columns** on the page; more goes behind an `explorer` or in the appendix.
-- Colors: the product's tokens only. Gray for context, **one** accent for the point; a status panel may add one warning and one danger color. Every color you add must mean something you can name.
+As a guide: the page body reads in a couple of minutes (roughly 600 words of prose, not counting the risk
+lines and the proof); a box or node holds a few words, not a sentence; background goes in a linked appendix.
+
+Colors come from the product's tokens. Gray carries context and **one** accent marks the point; a
+status panel may add one warning and one danger color. Every color you add must mean something you can name.
 
 ## Show real things
 
