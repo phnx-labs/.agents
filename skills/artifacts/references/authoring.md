@@ -285,24 +285,14 @@ named modules, arrows for calls / data / control, layers kept distinct
 (orchestration ≠ machine ≠ isolation). Current and proposed each get their
 own drawing when the shape changes. **Notation and semantics take precedence over the styling examples below.** Choose
 shapes by role and notation, not a universal rounded rectangle; line styles encode
-relationships, not decoration. The palette below is an
-optional comparison example, not a system-design notation:
-
-| Role | Fill | Stroke | Use |
-| --- | --- | --- | --- |
-| Concept A | `#16120a` | `#f59e0b` (amber) | one side of a comparison |
-| Concept B | `#0f160a` | `#a3e635` (lime) | the other side |
-| Shared / hand-off | `#0e1418` | `#38bdf8` (blue) | bridges, shared layers |
-| Connector | — | `#38bdf8`, `stroke-dasharray="3 3"`, `opacity="0.7"` | dashed parallels |
+relationships, not decoration.
 
 Use body-sized labels at the actual reading width. SVG viewBox scaling also
 shrinks fonts: a declared 16-unit font in a 1200-unit figure is unreadable when
 squeezed onto a phone. Inspect effective pixel sizes, wrap or split the diagram,
 or expose detail in a reusable component. Use theme colors with legible contrast;
 reserve monospace for code and identifiers, not paragraphs.
-For nodes whose notation calls for rounded boxes: `rx="8"`, `stroke-width="1.5"`. Keep columns aligned on a grid
-(e.g. x=40 and x=520 with a 100-unit gap) and pair rows across the gap with
-dashed connectors. Figures are dark-first: these tints sit on the
+Keep columns aligned on a grid. Figures are dark-first: these tints sit on the
 `artifact-figure-diagram` surface, which stays dark in both themes and in
 print.
 

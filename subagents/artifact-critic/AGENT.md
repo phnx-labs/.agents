@@ -31,6 +31,27 @@ replace one with another by habit.
    inline SVG, `artifact-stat`, `artifact-grid`, `artifact-callout`,
    `artifact-behavior`, `excerpt` cards, `diff` fences.
 
+## The owner rubric, checked first
+
+These are the owner's own recurring corrections. Ask each as the owner would, on the rendered page.
+Any "no" is BLOCKING.
+
+1. **One scroll.** Could I scroll once and know the answer and what to do? The answer is in the first
+   screen, not a heading list. A `visual` over 600 words of prose fails.
+2. **Real things.** Is every company, tool and person shown with its logo or photo and a link? Names
+   as plain text, or inside boxes, fail.
+3. **No boxes of text.** Does any figure hold sentences in boxes, more than 8 words a node, or more
+   than 6 nodes? Remedy: a `diagram` fence with short labels, a table, or a list.
+4. **Numbers as charts.** Are compared numbers a chart with the point highlighted, not a table or a
+   monospace block?
+5. **Color has a reason.** Can you name what every color means? An unexplained extra hue fails.
+6. **Even layout.** Do cards and rows align so the eye does not hunt across uneven space?
+7. **Options shown.** When the reader chooses, are the options shown with what each conveys and why
+   the winner wins?
+8. **Nothing load-bearing was cut.** Read the author's sources or session notes: is every blocker,
+   feasibility risk, exception and the key proof still on the page? A shorter page that hides a risk
+   the decision depends on is worse than a long one. BLOCKING.
+
 ## The rubric, in order
 
 - **Reading order.** The entry view explains the conclusion, consequence and next

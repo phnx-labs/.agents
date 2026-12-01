@@ -234,7 +234,7 @@ and its own contract.
    a tall page with a sticky nav, scroll the target into view, let it settle, and
    confirm the intended element is in the frame before trusting the shot.
 
-7. Before presenting a `kind: plan` or `kind: report`, get a non-author verdict
+7. Before presenting a `kind: plan`, `kind: report` or `kind: visual`, get a non-author verdict
    on the presentation. Spawn the `artifact-critic` subagent by name
    ([subagents/artifact-critic/AGENT.md](../../subagents/artifact-critic/AGENT.md));
    on a harness without named subagents, hand that definition to an independent
@@ -447,7 +447,8 @@ color choices. Use the `bar-chart`, `waterfall` and `line-chart` fences for data
 inline SVG only for bespoke explanatory graphics, and the project's established
 chart system when one exists.
 
-Tell a story; let what you already know about visualization guide the piece. Name
+Follow the forms, budgets and real-things rule in `commands/visualize.md`, and read
+[references/gallery.md](references/gallery.md) for rejected pages beside their rewrites. Name
 the *Big Idea* in one sentence and the reader's *"so what"* before you chart, and
 give the piece a narrative arc — beginning, tension, resolution or call to action.
 Pick each visual by its job from the effective set — simple text or one big number,
@@ -501,7 +502,7 @@ breakdowns or live results to make a visual look complete.
   timeframes. Interactive figures have been exercised in their opened states.
 - The rendered HTML is self-contained and branded in light and dark themes.
 - The output has been inspected headlessly at desktop and mobile widths.
-- A plan or report carries `review:` with `verdict: pass` from the artifact
+- A plan, report or visual carries `review:` with `verdict: pass` from the artifact
   critic, a session that is not the author's, and every table it still holds
   is one the critic accepted.
 - Opened on the owner's machine with `browser show`; headless inspection used
