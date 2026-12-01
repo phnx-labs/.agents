@@ -51,6 +51,8 @@ Any "no" is BLOCKING.
 8. **Nothing load-bearing was cut.** Read the author's sources or session notes: is every blocker,
    feasibility risk, exception and the key proof still on the page? A shorter page that hides a risk
    the decision depends on is worse than a long one. BLOCKING.
+9. **Provenance kept.** Does the page still say which claims were verified (a command run, a page
+   read) and which are inferred? Shortening must not drop those labels.
 
 ## The rubric, in order
 
