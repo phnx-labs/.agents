@@ -260,7 +260,7 @@ reviewable** page — not a wall of bullets.
 | Check | Level | What you see |
 | --- | --- | --- |
 | Plan surface | **error** | Declare `surface: internal|cli|web|native|api|workflow`. Internal plans need a live drawn SVG; user-visible plans need a semantic current/proposed `.artifact-behavior` figure with capture-or-mockup evidence. |
-| Table | warning | Every table warns for review. Keep it when exact lookup or aligned comparison is clearer; the critic records that acceptance. Do not automatically replace rows with tiles. |
+| Table | warning | Every table warns for review. Keep it only for exact lookup of a few values with short cells (critic owner item 8); a ranking is a chart, a choice is cards, a structure is a diagram. The critic records that acceptance. |
 | Bare file reference | warning | `path.ext:NNN` outside a link. Cite files as links pinned to the commit, or with an `excerpt` fence. |
 | `excerpt` fence | **error** | `path=`, `lines=`, optional `highlight=`, `repo=`, `ref=`. Renders a file card: linked path, numbered lines, highlighted range, verdict. Errors when the path or range does not exist at `ref`. |
 | Fenced code | warning | At least one fenced code block — commands belong here, not only as inline pills |

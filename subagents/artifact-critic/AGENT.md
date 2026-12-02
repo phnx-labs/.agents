@@ -33,11 +33,11 @@ do not replace one with another by habit, and never answer a cluttered figure wi
 
 ## The owner rubric, checked first
 
-These are the owner's own recurring corrections. Ask each as the owner would, on the rendered page.
+These are the owner's own recurring corrections, checked in addition to the ordered rubric below. Ask each as the owner would, on the rendered page.
 Any "no" is BLOCKING.
 
 1. **One scroll.** Could I scroll once and know the answer and what to do? The answer is in the first
-   screen, not a heading list. A `visual` over 600 words of prose fails.
+   screen, not a heading list. A `visual` whose prose runs well past about 600 words, not counting its risk lines and proof, fails.
 2. **Real things.** Is every company, tool and person shown with its logo or photo and a link? Names
    as plain text, or inside boxes, fail.
 3. **No boxes of text.** Does any figure hold sentences in its boxes, or rounded boxes standing in for

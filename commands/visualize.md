@@ -10,7 +10,7 @@ scroll. Optimize for how fast they understand and decide, not for completeness.
 
 Write these two lines first; they become `summary:` and `needs:`.
 
-- **Answer:** the one sentence the reader should remember ("CI is red because the Hetzner bill lapsed").
+- **Answer:** the one sentence the reader should remember ("CI is red because a hosting bill lapsed").
 - **Decision:** what they do next, or "none".
 
 If you cannot write the answer yet, you are not ready to draw.

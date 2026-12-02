@@ -125,7 +125,8 @@ and its own contract.
    Headings state their point ("CI is blocked on billing"), so the contents
    rail reads as the summary. Reports and visuals have no required headings;
    `check` warns when every heading is a slot like Summary or Findings. Keep a
-   page under about 2,500 words: the point and its evidence, with the long tail
+   plan or report under about 2,500 words (a visual follows the shorter guide in
+   `commands/visualize.md`): the point and its evidence, with the long tail
    behind an explorer or in a linked appendix.
 
    Use Markdown for headings, prose, tables, lists, and fenced code. Use direct
