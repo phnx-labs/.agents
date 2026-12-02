@@ -292,7 +292,7 @@ shrinks fonts: a declared 16-unit font in a 1200-unit figure is unreadable when
 squeezed onto a phone. Inspect effective pixel sizes, wrap or split the diagram,
 or expose detail in a reusable component. Use theme colors with legible contrast;
 reserve monospace for code and identifiers, not paragraphs.
-Keep columns aligned on a grid. Figures are dark-first: these tints sit on the
+Keep columns aligned on a grid. Figures are dark-first: colors sit on the
 `artifact-figure-diagram` surface, which stays dark in both themes and in
 print.
 
