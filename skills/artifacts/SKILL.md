@@ -125,7 +125,8 @@ and its own contract.
    Headings state their point ("CI is blocked on billing"), so the contents
    rail reads as the summary. Reports and visuals have no required headings;
    `check` warns when every heading is a slot like Summary or Findings. Keep a
-   page under about 2,500 words: the point and its evidence, with the long tail
+   plan or report under about 2,500 words (a visual follows the shorter guide in
+   `commands/visualize.md`): the point and its evidence, with the long tail
    behind an explorer or in a linked appendix.
 
    Use Markdown for headings, prose, tables, lists, and fenced code. Use direct
@@ -158,9 +159,12 @@ and its own contract.
    `waterfall` (totals computed) or `line-chart`. One takeaway: an
    `artifact-callout`. Code: `excerpt` or `diff`. Drill-down: `explorer`.
 
-   Choose the form by the reader's task. Use prose for a simple claim, aligned
-   tables for exact lookup or a few comparable options, charts for quantitative
-   patterns, and diagrams for containment, dependencies or sequence. A card is
+   Choose the form by the reader's task. Use prose for a simple claim, charts for
+   quantitative patterns, diagrams for containment, dependencies or sequence, and
+   a small table only for exact values the reader looks up. The owner reads a long
+   table cell by cell and finds it the hardest form on the page: a ranking is a
+   chart, a choice is a few cards, a structure is a diagram, and a table that keeps
+   its place stays short with cells that never wrap. A card is
    useful for an independent unit; do not automatically turn every record into a
    tile or every number into a stat. Long inventories belong behind disclosure or
    in an appendix. A table warning asks for judgment, not automatic conversion.
@@ -169,7 +173,7 @@ and its own contract.
    a number belongs on the page, not behind a click. The `explorer` component is
    for real drill-down only (service → module → evidence, where most readers stop
    at the overview): rows with children, and a shared `metric` when the rows carry
-   numbers. Six things you decide on are a short list or a table, not an
+   numbers. Six things you decide on are a short list or cards, not an
    explorer. Run `artifacts components`, then one `artifacts components <name>
    <name>…` call for every component you will use (artifacts-cli 0.22.0+; an
    older CLI takes one name per call) to get their contracts and examples. Fill
@@ -234,7 +238,7 @@ and its own contract.
    a tall page with a sticky nav, scroll the target into view, let it settle, and
    confirm the intended element is in the frame before trusting the shot.
 
-7. Before presenting a `kind: plan` or `kind: report`, get a non-author verdict
+7. Before presenting a `kind: plan`, `kind: report` or `kind: visual`, get a non-author verdict
    on the presentation. Spawn the `artifact-critic` subagent by name
    ([subagents/artifact-critic/AGENT.md](../../subagents/artifact-critic/AGENT.md));
    on a harness without named subagents, hand that definition to an independent
@@ -447,7 +451,8 @@ color choices. Use the `bar-chart`, `waterfall` and `line-chart` fences for data
 inline SVG only for bespoke explanatory graphics, and the project's established
 chart system when one exists.
 
-Tell a story; let what you already know about visualization guide the piece. Name
+Follow the forms, table and diagram guidance and real-things rule in `commands/visualize.md`, and read
+[references/gallery.md](references/gallery.md) for rejected pages beside their rewrites. Name
 the *Big Idea* in one sentence and the reader's *"so what"* before you chart, and
 give the piece a narrative arc — beginning, tension, resolution or call to action.
 Pick each visual by its job from the effective set — simple text or one big number,
@@ -501,7 +506,7 @@ breakdowns or live results to make a visual look complete.
   timeframes. Interactive figures have been exercised in their opened states.
 - The rendered HTML is self-contained and branded in light and dark themes.
 - The output has been inspected headlessly at desktop and mobile widths.
-- A plan or report carries `review:` with `verdict: pass` from the artifact
+- A plan, report or visual carries `review:` with `verdict: pass` from the artifact
   critic, a session that is not the author's, and every table it still holds
   is one the critic accepted.
 - Opened on the owner's machine with `browser show`; headless inspection used
