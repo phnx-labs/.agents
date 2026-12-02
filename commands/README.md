@@ -81,7 +81,7 @@ without touching code; `/work:dispatch` delegates one authorized task;
 
 | Command | What it does |
 |---|---|
-| [`/visualize`](./visualize.md) | Turn any concept, dataset, or finding into one self-contained branded HTML visual — infographic, explainer, status dashboard, data story, comparison. Routes to the `artifacts` skill's `kind: visual` |
+| [`/visualize`](./visualize.md) | Turn a concept, dataset, or finding into one visual page a busy reader gets in one scroll: the answer first, the form picked by the job, one proper diagram over a long table, real logos and photos, and shorter prose that never cuts risks. Renders through the `artifacts` skill's `kind: visual`, reviewed by the artifact critic |
 | [`/prototype`](./prototype.md) | Alias of `/design:prototype` — a working, clickable screen or flow built from the product's own design system |
 
 ## Observe
