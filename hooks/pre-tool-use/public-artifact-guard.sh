@@ -468,6 +468,7 @@ while [ "$_pass" -lt 4 ]; do
     [ -n "$_s" ] || continue
     # unwrap_dash_c finds an inner command only after `eval ` or ` -c `, and both
     # helpers only cut a prefix, so a segment without either has nothing to unwrap.
+    # Widen this with unwrap_dash_c's patterns if it ever accepts tabs.
     case $_s in *'eval '*|*' -c '*) ;; *) continue ;; esac
     _stripped=$(strip_leading_wrappers "$_s")
     if _inner_cmd=$(unwrap_dash_c "$_stripped") && [ -n "$_inner_cmd" ] && [ "$_inner_cmd" != "$_s" ]; then
