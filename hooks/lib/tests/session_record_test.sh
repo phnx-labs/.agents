@@ -54,6 +54,16 @@ check "the replacement holds only this session" "$(field "$TURNS/sid-t2.json")" 
 printf '{"session_id":"other","turnVerdict":{"kind":"done"}}' > "$TURNS/sid-t3.json"
 turn sid-t3 '{"verdict": {"state": "open"}}' >/dev/null
 check "a record naming another session is replaced" "$(field "$TURNS/sid-t3.json")" "sid-t3 verdict"
+check "the lock is owner-only" "$(stat -c %a "$TURNS/sid-t1.json.lock" 2>/dev/null || stat -f %Lp "$TURNS/sid-t1.json.lock")" "600"
+# A new session's first record prunes records and locks untouched for 30 days; a stop
+# on an existing session does not scan.
+touch -d '40 days ago' "$TURNS/sid-t2.json" "$TURNS/sid-t2.json.lock" 2>/dev/null || touch -t "$(date -v-40d +%Y%m%d%H%M)" "$TURNS/sid-t2.json" "$TURNS/sid-t2.json.lock"
+turn sid-t1 '{"verdict": {"state": "done"}}' >/dev/null
+check "a stop on a known session prunes nothing" "$([ -e "$TURNS/sid-t2.json" ] && echo kept || echo gone)" "kept"
+turn sid-t4 '{"verdict": {"state": "done"}}' >/dev/null
+check "a new session prunes a 40-day-old record" "$([ -e "$TURNS/sid-t2.json" ] && echo kept || echo gone)" "gone"
+check "and its lock" "$([ -e "$TURNS/sid-t2.json.lock" ] && echo kept || echo gone)" "gone"
+check "and keeps a current one" "$([ -e "$TURNS/sid-t1.json" ] && echo kept || echo gone)" "kept"
 
 # started_own_session: this live shell ($$) reported its own SessionStart only
 # when its record names it, carries an id, and was written after it started.
