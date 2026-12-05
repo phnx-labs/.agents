@@ -24,12 +24,14 @@
 # `$(printf | sed)` costs a process. Only printable ASCII takes the fast path:
 # sed works per line and its [[:space:]] follows the locale (NBSP in UTF-8), so a
 # value with any other byte takes the sed expression each replaces.
+# The set is spelled out: a range like [ -~] follows the locale's collation.
+_gp_ascii=$(printf ' !"#$%%&'"'"'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~')
 gp_ltrim() { # sed 's/^[[:space:]]*//'
-  case $1 in *[!\ -~]*) _gp=$(printf '%s' "$1" | sed 's/^[[:space:]]*//'); return ;; esac
+  case $1 in *[!"$_gp_ascii"]*) _gp=$(printf '%s' "$1" | sed 's/^[[:space:]]*//'); return ;; esac
   _gp=${1#"${1%%[![:space:]]*}"}
 }
 gp_trim() { # sed 's/^[[:space:]]*//;s/[[:space:]]*$//'
-  case $1 in *[!\ -~]*) _gp=$(printf '%s' "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'); return ;; esac
+  case $1 in *[!"$_gp_ascii"]*) _gp=$(printf '%s' "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'); return ;; esac
   _gp=${1#"${1%%[![:space:]]*}"}
   _gp=${_gp%"${_gp##*[![:space:]]}"}
 }
@@ -46,15 +48,15 @@ _gp_split_assign() {
   _gp_r=${_gp_r#"${_gp_r%%[![:space:]]*}"}
 }
 gp_strip_assign() { # sed 's/^[A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]][[:space:]]*//'
-  case $1 in *[!\ -~]*) _gp=$(printf '%s' "$1" | sed 's/^[A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]][[:space:]]*//'); return ;; esac
+  case $1 in *[!"$_gp_ascii"]*) _gp=$(printf '%s' "$1" | sed 's/^[A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]][[:space:]]*//'); return ;; esac
   if _gp_split_assign "$1"; then _gp=$_gp_r; else _gp=$1; fi
 }
 gp_lead_assign() { # sed -n 's/^\([A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*\)[[:space:]].*/\1/p'
-  case $1 in *[!\ -~]*) _gp=$(printf '%s' "$1" | sed -n 's/^\([A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*\)[[:space:]].*/\1/p'); return ;; esac
+  case $1 in *[!"$_gp_ascii"]*) _gp=$(printf '%s' "$1" | sed -n 's/^\([A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*\)[[:space:]].*/\1/p'); return ;; esac
   if _gp_split_assign "$1"; then _gp=$_gp_a; else _gp=""; fi
 }
 gp_unquote() { # $1 = quote char, $2 = value: sed 's/^"\(.*\)"$/\1/' (or the ' form)
-  case $2 in *[!\ -~]*) _gp=$(printf '%s' "$2" | sed "s/^$1\\(.*\\)$1\$/\\1/"); return ;; esac
+  case $2 in *[!"$_gp_ascii"]*) _gp=$(printf '%s' "$2" | sed "s/^$1\\(.*\\)$1\$/\\1/"); return ;; esac
   _gp=$2
   case $2 in "$1"*"$1") _gp=${2#"$1"}; _gp=${_gp%"$1"} ;; esac
 }
