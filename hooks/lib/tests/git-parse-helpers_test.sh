@@ -2,18 +2,20 @@
 # The gp_* helpers in git-parse.sh replace `$(printf | sed)` forks on the guards'
 # hot path. A guard's verdict depends on their exact output, so each helper must
 # equal the sed expression it replaced on every input, run under the same /bin/sh
-# the guards use. sed runs in the C locale: a shell name is ASCII, and GNU sed in
-# a UTF-8 locale would read `ünï=1 cmd` as an assignment where BSD sed and sh do not.
+# the guards use, in the C and a UTF-8 locale (sed's [[:space:]] follows the locale).
 set -u
-export LC_ALL=C
 DIR=$(cd "$(dirname "$0")" && pwd)
 LIB="$DIR/../git-parse.sh"
 
-/bin/sh -s "$LIB" <<'SH'
+utf8=$(locale -a 2>/dev/null | grep -i -m1 -E '^(en_US|C)\.utf-?8$')
+rc=0
+for loc in C ${utf8:-}; do
+LC_ALL=$loc /bin/sh -s "$LIB" 2>/dev/null <<'SH' || { echo "  (LC_ALL=$loc)"; rc=1; }
 . "$1"
 fail=0
 nl='
 '
+nbsp=$(printf '\302\240'); em=$(printf '\342\200\203'); bad=$(printf '\377'); cr=$(printf '\r'); vt=$(printf '\013\014')
 check() { # $1 label, $2 helper result, $3 sed result, $4 input
   if [ "$2" != "$3" ]; then
     printf 'FAIL %s on [%s]: helper [%s] sed [%s]\n' "$1" "$4" "$2" "$3"
@@ -25,7 +27,9 @@ for in in "" " " "   " "	tab first" "  git status" "git status  " "  both  " \
   "9X=1 cmd" "FOO=1" "FOO=1 " "FOO-BAR=1 cmd" "  FOO=1 cmd" "FOO=\"a b\" cmd" \
   "a=b=c d" "=x y" "\"quoted\"" "'single'" "\"" "'" "\"\"" "''" "\"a\"b\"" \
   "\"open" "close\"" "'mixed\"" "line1${nl}  line2" "  A=1 x${nl}B=2 y" \
-  "\"multi${nl}line\"" "x${nl}" "${nl}  lead" "ünï=1 cmd" "FOO=1	tabbed"; do
+  "\"multi${nl}line\"" "x${nl}" "${nl}  lead" "ünï=1 cmd" "FOO=1	tabbed" \
+  "${nbsp}rm -rf ~/.agents" "${em}rm x" "rm x${nbsp}" "FOO=a${nbsp}b cmd" "\"${bad}\"" "${bad}=1 x" \
+  "git x${cr}" "${cr}git" "${vt}git" "*" "  [a-z]* x" "?=1 x" "FOO=* x" "-rf /" "\"-n\"" "'*'"; do
   gp_ltrim "$in"; check ltrim "$_gp" "$(printf '%s' "$in" | sed 's/^[[:space:]]*//')" "$in"
   gp_trim "$in"; check trim "$_gp" "$(printf '%s' "$in" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')" "$in"
   gp_strip_assign "$in"; check strip_assign "$_gp" "$(printf '%s' "$in" | sed 's/^[A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]][[:space:]]*//')" "$in"
@@ -35,6 +39,6 @@ for in in "" " " "   " "	tab first" "  git status" "git status  " "  both  " \
 done
 exit $fail
 SH
-rc=$?
+done
 [ "$rc" -eq 0 ] && echo "PASS git-parse helpers match sed" || echo "FAIL git-parse helpers differ from sed"
 exit "$rc"
