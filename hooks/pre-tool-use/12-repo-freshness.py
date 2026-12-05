@@ -78,6 +78,19 @@ def claim(top: str) -> bool:
     return True
 
 
+def ignored_incoming(top: str, upstream: str) -> list[str]:
+    """Incoming paths that exist here as untracked, ignored files: a fast-forward would
+    silently overwrite them. Asks git about those paths only; listing every ignored file
+    (`ls-files -o -i`) took 7 s in a checkout with 640k of them."""
+    incoming = [p for p in git(top, "diff", "--name-only", "-z", f"HEAD..{upstream}").stdout.split("\0") if p]
+    present = [p for p in incoming if os.path.isfile(os.path.join(top, p)) or os.path.islink(os.path.join(top, p))]
+    if not present:
+        return []
+    out = subprocess.run(["git", "-C", top, "check-ignore", "--stdin", "-z"], input="\0".join(present) + "\0",
+                         capture_output=True, text=True, timeout=3, env=ENV).stdout
+    return sorted(p for p in out.split("\0") if p)
+
+
 def main() -> int:
     payload = json.load(sys.stdin)
     inputs = payload.get("tool_input") or payload.get("toolInput") or {}
@@ -103,11 +116,7 @@ def main() -> int:
         return 0
 
     dirty = bool(git(top, "status", "--porcelain", "--untracked-files=no").stdout.strip())
-    # A fast-forward silently overwrites an IGNORED local file that upstream now tracks;
-    # refuse that case instead of losing the file.
-    incoming = set(git(top, "diff", "--name-only", f"HEAD..{upstream}").stdout.split("\n")) - {""}
-    ignored = set(git(top, "ls-files", "-o", "-i", "--exclude-standard").stdout.split("\n")) - {""}
-    clobber = sorted(incoming & ignored)
+    clobber = [] if dirty or ahead else ignored_incoming(top, upstream)
 
     if dirty:
         reason = "it has uncommitted changes"
