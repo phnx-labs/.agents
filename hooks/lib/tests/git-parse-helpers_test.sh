@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The gp_* helpers in git-parse.sh replace `$(printf | sed)` forks on the guards'
-# hot path. A guard's verdict depends on their exact output, so each helper must
+# hot path, and gp_unwrap / gp_peel_timeout replace $() forks of git_unwrap_quotes
+# and git_peel_timeout_wrapper. A guard's verdict depends on their exact output, so each helper must
 # equal the sed expression it replaced on every input, run under the same /bin/sh
 # the guards use, in the C and a UTF-8 locale (sed's [[:space:]] follows the locale).
 set -u
@@ -29,13 +30,17 @@ for in in "" " " "   " "	tab first" "  git status" "git status  " "  both  " \
   "\"open" "close\"" "'mixed\"" "line1${nl}  line2" "  A=1 x${nl}B=2 y" \
   "\"multi${nl}line\"" "x${nl}" "${nl}  lead" "ünï=1 cmd" "FOO=1	tabbed" \
   "${nbsp}rm -rf ~/.agents" "${em}rm x" "rm x${nbsp}" "FOO=a${nbsp}b cmd" "\"${bad}\"" "${bad}=1 x" \
-  "git x${cr}" "${cr}git" "${vt}git" "*" "  [a-z]* x" "?=1 x" "FOO=* x" "-rf /" "\"-n\"" "'*'"; do
+  "git x${cr}" "${cr}git" "${vt}git" "*" "  [a-z]* x" "?=1 x" "FOO=* x" "-rf /" "\"-n\"" "'*'" "x${nl}${nl}" "\"q\"${nl}" "notimeout x" "\"timeout\" 3 git push" "timeout${nl}git"; do
   gp_ltrim "$in"; check ltrim "$_gp" "$(printf '%s' "$in" | sed 's/^[[:space:]]*//')" "$in"
   gp_trim "$in"; check trim "$_gp" "$(printf '%s' "$in" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')" "$in"
   gp_strip_assign "$in"; check strip_assign "$_gp" "$(printf '%s' "$in" | sed 's/^[A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]][[:space:]]*//')" "$in"
   gp_lead_assign "$in"; check lead_assign "$_gp" "$(printf '%s' "$in" | sed -n 's/^\([A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*\)[[:space:]].*/\1/p')" "$in"
   gp_unquote '"' "$in"; check unquote_dq "$_gp" "$(printf '%s' "$in" | sed 's/^"\(.*\)"$/\1/')" "$in"
   gp_unquote "'" "$in"; check unquote_sq "$_gp" "$(printf '%s' "$in" | sed "s/^'\(.*\)'$/\1/")" "$in"
+  gp_unwrap "$in"; check unwrap "$_gp" "$(git_unwrap_quotes "$in")" "$in"
+  gp_peel_timeout "$in"; check peel "$_gp" "$(git_peel_timeout_wrapper "$in")" "$in"
+  gp_peel_timeout "timeout 5 $in"; check peel_t "$_gp" "$(git_peel_timeout_wrapper "timeout 5 $in")" "$in"
+  gp_peel_timeout "FOO=1 gtimeout -k 2 9 $in"; check peel_gt "$_gp" "$(git_peel_timeout_wrapper "FOO=1 gtimeout -k 2 9 $in")" "$in"
 done
 exit $fail
 SH

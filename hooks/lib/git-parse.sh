@@ -210,7 +210,7 @@ git_peel_timeout_wrapper() {
   esac
   case "$_pt_first" in
     timeout|gtimeout|*/timeout|*/gtimeout)
-      _pt_raw=$(git_peel_timeout_wrapper "$_pt_raw") ;;
+      gp_peel_timeout "$_pt_raw"; _pt_raw=$_gp ;;
   esac
 
   # Re-prefix env assignments so the inner command still looks like a normal
@@ -256,7 +256,7 @@ git_extract_remote_inner() {
       --) ;;
       -*) ;;
       *)
-        _remote_host=$(git_unwrap_quotes "$_rw")
+        gp_unwrap "$_rw"; _remote_host=$_gp
         [ -n "$_rr" ] || return 1
         # Split at the MATCHING close quote. `${_rr%\'}` only strips a trailing
         # quote when the string ENDS with one, so anything after the remote
@@ -285,13 +285,24 @@ git_extract_remote_inner() {
 # quotes from a token (`"git"` -> git, `'/tmp/x'` -> /tmp/x); prints the token
 # unchanged when it is not wholly quote-wrapped. Used for the first token and
 # for a quoted `-C <path>` argument.
-git_unwrap_quotes() {
-  case "$1" in
-    \"*\") gp_unquote '"' "$1"; printf '%s' "$_gp" ;;
-    \'*\') gp_unquote "'" "$1"; printf '%s' "$_gp" ;;
-    *) printf '%s' "$1" ;;
+git_unwrap_quotes() { gp_unwrap "$1"; printf '%s' "$_gp"; }
+
+# gp_unwrap and gp_peel_timeout set $_gp to what $(git_unwrap_quotes) and
+# $(git_peel_timeout_wrapper) print, trailing newlines dropped as $() drops them.
+gp_unwrap() {
+  case $1 in
+    \"*\") gp_unquote '"' "$1" ;;
+    \'*\') gp_unquote "'" "$1" ;;
+    *) _gp=$1; _gp_chomp ;;
   esac
 }
+gp_peel_timeout() {
+  case $1 in *timeout*) _gp=$(git_peel_timeout_wrapper "$1"); return ;; esac
+  _gp=$1; _gp_chomp
+}
+_gp_chomp() { while :; do case $_gp in *"$_gp_nl") _gp=${_gp%"$_gp_nl"} ;; *) return ;; esac; done; }
+_gp_nl='
+'
 
 # git_split_chains <cmd> — split a command string on chain operators (`;`, `|`,
 # `||`, `&&`, a background `&`) and real newlines OUTSIDE quotes. A `&` in a
@@ -354,7 +365,7 @@ git_scan_segment() {
   [ $# -eq 0 ] && return 0
 
   # First token may be: git | /path/to/git | "git" | 'git'.
-  _first=$(git_unwrap_quotes "$1")
+  gp_unwrap "$1"; _first=$_gp
   case "$_first" in
     git|*/git) ;;
     *) return 0 ;;
@@ -366,7 +377,7 @@ git_scan_segment() {
     case "$1" in
       -C)            shift
                      if [ $# -gt 0 ]; then
-                       GIT_C_PATH=$(git_unwrap_quotes "$1"); shift
+                       gp_unwrap "$1"; GIT_C_PATH=$_gp; shift
                      fi ;;
       --git-dir=*|--work-tree=*|--namespace=*) shift ;;
       --git-dir|--work-tree|--namespace)      shift; [ $# -gt 0 ] && shift ;;
@@ -486,7 +497,7 @@ write_scan_segment() {
   IFS=$_ws_oldifs
   while [ $# -gt 0 ]; do case "$1" in *=*) shift ;; *) break ;; esac; done
   [ $# -gt 0 ] || return 0
-  _ws_cmd=$(git_unwrap_quotes "$1")
+  gp_unwrap "$1"; _ws_cmd=$_gp
   shift
   # Peel ordinary execution wrappers without evaluating any string. These do
   # not change the filesystem destination of the wrapped command.
@@ -535,7 +546,7 @@ write_scan_segment() {
       *) break ;;
     esac
     [ $# -gt 0 ] || return 0
-    _ws_cmd=$(git_unwrap_quotes "$1")
+    gp_unwrap "$1"; _ws_cmd=$_gp
     shift
   done
   case "$_ws_cmd" in
@@ -544,7 +555,7 @@ write_scan_segment() {
         case "$1" in --) shift; break ;; -*) shift ;; *) break ;; esac
       done
       [ $# -gt 0 ] || return 0
-      _ws_dest=$(git_unwrap_quotes "$1")
+      gp_unwrap "$1"; _ws_dest=$_gp
       case "$_ws_dest" in
         /*|[A-Za-z]:/*|'~/'*) WRITE_DEST_CWD=$_ws_dest ;;
         *) WRITE_DEST_CWD=${WRITE_DEST_CWD:-.}/$_ws_dest ;;
@@ -623,7 +634,7 @@ $_ws_arg"
         esac
       done
       [ -n "$_ws_dest" ] || return 0
-      _ws_dest=$(git_unwrap_quotes "$_ws_dest")
+      gp_unwrap "$_ws_dest"; _ws_dest=$_gp
       write_on_destination "${_ws_cmd##*/}" "$_ws_dest" "$_ws_remote" || return $?
       ;;
   esac

@@ -79,7 +79,7 @@ fi
 
 # Peel any leading timeout/gtimeout wrapper so the prefix match sees the real
 # git pull/rebase/autostash command.
-cmd=$(git_peel_timeout_wrapper "$cmd")
+gp_peel_timeout "$cmd"; cmd=$_gp
 
 # Strip leading VAR=value assignments (e.g. `FOO=bar git pull`) so the prefix
 # match works after the wrapper is peeled.

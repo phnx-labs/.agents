@@ -230,7 +230,7 @@ git_on_command() {
 # the shared git-parse reducer, which dispatches any git invocation to
 # git_on_command above.
 check_segment() {
-  _seg=$(git_peel_timeout_wrapper "$1")
+  gp_peel_timeout "$1"; _seg=$_gp
   if git_extract_sh_c_inner "$_seg"; then
     check_command_string "$_dash_c_inner"
     return
@@ -246,7 +246,7 @@ check_command_string() {
   IFS='
 '
   for seg in $(git_split_chains "$1"); do
-    seg=$(printf '%s' "$seg" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    gp_trim "$seg"; seg=$_gp
     [ -z "$seg" ] && continue
     if ! check_segment "$seg"; then
       IFS=$OLDIFS
