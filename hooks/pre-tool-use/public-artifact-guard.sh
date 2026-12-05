@@ -466,6 +466,9 @@ while [ "$_pass" -lt 4 ]; do
   : > "$_new"
   while IFS= read -r _s; do
     [ -n "$_s" ] || continue
+    # unwrap_dash_c finds an inner command only after `eval ` or ` -c `, and both
+    # helpers only cut a prefix, so a segment without either has nothing to unwrap.
+    case $_s in *'eval '*|*' -c '*) ;; *) continue ;; esac
     _stripped=$(strip_leading_wrappers "$_s")
     if _inner_cmd=$(unwrap_dash_c "$_stripped") && [ -n "$_inner_cmd" ] && [ "$_inner_cmd" != "$_s" ]; then
       check_command_string "$_inner_cmd" >> "$_new"
@@ -496,6 +499,8 @@ fi
 
 while IFS= read -r seg; do
   [ -n "$seg" ] || continue
+  # tokenize only drops characters, so a `git` token needs g, i, t in order.
+  case $seg in *g*i*t*) ;; *) continue ;; esac
   _oldifs=${IFS:-}
   IFS='
 '
