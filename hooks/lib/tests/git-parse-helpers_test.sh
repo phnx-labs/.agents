@@ -2,8 +2,10 @@
 # The gp_* helpers in git-parse.sh replace `$(printf | sed)` forks on the guards'
 # hot path. A guard's verdict depends on their exact output, so each helper must
 # equal the sed expression it replaced on every input, run under the same /bin/sh
-# the guards use.
+# the guards use. sed runs in the C locale: a shell name is ASCII, and GNU sed in
+# a UTF-8 locale would read `ünï=1 cmd` as an assignment where BSD sed and sh do not.
 set -u
+export LC_ALL=C
 DIR=$(cd "$(dirname "$0")" && pwd)
 LIB="$DIR/../git-parse.sh"
 
