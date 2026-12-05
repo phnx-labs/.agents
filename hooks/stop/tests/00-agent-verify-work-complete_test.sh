@@ -1126,6 +1126,8 @@ check "verdict open on a blocked stop" "$(vfield "$R" 'r["verdict"]["state"]')" 
 check "verdict gaps name the blocking check" "$(vfield "$R" 'r["verdict"]["gaps"]')" "['keep-moving']"
 check "verdict keeps the record's other fields" "$(vfield "$R" '(r["cwd"], r["ts"])')" "('/w', 1)"
 check "verdict at is epoch ms" "$(vfield "$R" 'r["verdict"]["at"] > 10**12')" "True"
+turn_of() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["session_id"])' "$SANDBOX/verdict-payload.json"; }
+check "verdict reaches the session's turn record" "$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1])); p=json.load(open(sys.argv[2])); print(t["verdict"] == p["verdict"])' "$VHOME/.agents/.cache/state/turns/$(turn_of).json" "$R")" "True"
 
 # V1b. open: an owned PR still open blocks; the gap is open-pr.
 R=$(FAKE_GH_STATE=OPEN run_verdict "$(mk_transcript create)" "Opened the PR." false record)
@@ -1147,6 +1149,7 @@ check "retry keeps the existing verdict" "$(vfield "$R" 'r["verdict"]')" "{'stat
 # V5. No record: the hook never creates one.
 R=$(run_verdict "$(mk_tasks one-remaining)" "Wiring is next." false missing)
 [ -e "$R" ] && { echo "FAIL - verdict created a missing session record"; fail=1; } || echo "ok   - missing session record stays missing"
+check "a missing pid record still leaves the turn verdict" "$(vfield "$VHOME/.agents/.cache/state/turns/$(turn_of).json" 'r["verdict"]["state"]')" "open"
 
 # V6. A record naming another session (a reused pid) is left alone.
 R=$(run_verdict "$TSHORT" "The config looks valid." false other)

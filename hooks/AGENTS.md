@@ -138,6 +138,11 @@ state command or interpret hook schemas. Use this layout consistently:
   not copied hook messages. This makes effectiveness measurable without retaining
   conversation content.
 
+Session records under `~/.agents/.cache/state/` (`hooks/lib/session_record.py`): the
+per-pid record `sessions/<pid>.json` holds the process's identity and dies with it; the
+turn record `turns/<session_id>.json` holds the Stop verdicts on the session's last turn
+and outlives a resume. A Stop verdict belongs in the turn record.
+
 Do not add one generic database per hook invocation or put non-derivable hook state
 only in `sessions.db`; that database is a rebuildable session index. A hook may have
 one namespaced database per device when it genuinely needs durable state.
