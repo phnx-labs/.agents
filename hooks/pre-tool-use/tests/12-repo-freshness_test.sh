@@ -71,6 +71,13 @@ printf 'b.cfg\n' > "$T/ign/.git/info/exclude"; echo precious > "$T/ign/b.cfg"
 out=$(run "$T/ign/a.txt")
 check "ignored-file-protected" 'grep -q precious "$T/ign/b.cfg" && printf "%s" "$out" | grep -q "overwrite ignored local file"'
 
+# 8b. an incoming path under a local symlinked dir must not hide an ignored file beside it
+fresh_pair sym aaa/f
+( cd "$T/sym-up" && echo up > b.log && git add b.log && git commit -qm b && git push -q origin main )
+mkdir -p "$T/symtarget"; echo local > "$T/symtarget/f"; ln -s "$T/symtarget" "$T/sym/aaa"; printf 'aaa\nb.log\n' > "$T/sym/.git/info/exclude"; echo mine > "$T/sym/b.log"
+out=$(run "$T/sym/a.txt")
+check "ignored-beside-symlink-protected" 'grep -q mine "$T/sym/b.log" && printf "%s" "$out" | grep -q "b.log"'
+
 # 9. six concurrent tool calls in one window -> exactly one does the work
 unset REPO_FRESHNESS_WINDOW_SEC
 fresh_pair race r.txt

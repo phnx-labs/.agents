@@ -78,17 +78,30 @@ def claim(top: str) -> bool:
     return True
 
 
-def ignored_incoming(top: str, upstream: str) -> list[str]:
+def ignored_incoming(top: str, upstream: str) -> list[str] | None:
     """Incoming paths that exist here as untracked, ignored files: a fast-forward would
-    silently overwrite them. Asks git about those paths only; listing every ignored file
-    (`ls-files -o -i`) took 7 s in a checkout with 640k of them."""
+    silently overwrite them. None when git cannot answer. Asks about those paths only;
+    listing every ignored file (`ls-files -o -i`) took 7 s in a checkout with 640k."""
     incoming = [p for p in git(top, "diff", "--name-only", "-z", f"HEAD..{upstream}").stdout.split("\0") if p]
-    present = [p for p in incoming if os.path.isfile(os.path.join(top, p)) or os.path.islink(os.path.join(top, p))]
+    present = [p for p in incoming if not beyond_symlink(top, p)
+               and (os.path.isfile(os.path.join(top, p)) or os.path.islink(os.path.join(top, p)))]
     if not present:
         return []
     out = subprocess.run(["git", "-C", top, "check-ignore", "--stdin", "-z"], input="\0".join(present) + "\0",
-                         capture_output=True, text=True, timeout=3, env=ENV).stdout
-    return sorted(p for p in out.split("\0") if p)
+                         capture_output=True, text=True, timeout=3, env=ENV)
+    if out.returncode not in (0, 1):
+        return None
+    return sorted(p for p in out.stdout.split("\0") if p)
+
+
+def beyond_symlink(top: str, rel: str) -> bool:
+    """git neither lists nor checks a path under a symlinked directory (check-ignore exits 128)."""
+    parent = os.path.dirname(rel)
+    while parent:
+        if os.path.islink(os.path.join(top, parent)):
+            return True
+        parent = os.path.dirname(parent)
+    return False
 
 
 def main() -> int:
@@ -122,6 +135,8 @@ def main() -> int:
         reason = "it has uncommitted changes"
     elif ahead:
         reason = f"it has {ahead} local commit(s)"
+    elif clobber is None:
+        reason = "git could not check the incoming files against your ignored files"
     elif clobber:
         reason = f"fast-forwarding would overwrite ignored local file(s): {', '.join(clobber[:5])}"
     else:
