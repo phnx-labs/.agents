@@ -22,6 +22,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 HOOK="$HERE/../00-agent-verify-work-complete.sh"
 
 SANDBOX="$(mktemp -d)"
+# The hook writes session state under $HOME; a run without its own HOME gets a sandbox one.
+REAL_HOME="$HOME"
+REAL_TURNS="$REAL_HOME/.agents/.cache/state/turns"
+turns_before=$(ls "$REAL_TURNS" 2>/dev/null | sort | sha256sum)
 trap 'rm -rf "$SANDBOX"' EXIT
 export VERIFY_WORK_STATE_DB="$SANDBOX/verify-work-state.db"
 
@@ -287,7 +291,9 @@ mk_transcript() {
 }
 
 run_hook() {   # $1 transcript, $2 last message, $3 stop_hook_active, [$4 permission_mode]
-  python3 - "$1" "$2" "$3" "${4:-}" <<'PY' | bash "$HOOK" >/dev/null 2>"$SANDBOX/stderr"
+  local hook_home="$HOME"
+  [ "$hook_home" = "$REAL_HOME" ] && hook_home="$SANDBOX/hook-home"
+  python3 - "$1" "$2" "$3" "${4:-}" <<'PY' | HOME="$hook_home" bash "$HOOK" >/dev/null 2>"$SANDBOX/stderr"
 import hashlib, json, os, sys
 fixture_id = "fixture-" + hashlib.sha256(sys.argv[1].encode()).hexdigest()[:16]
 payload = {
@@ -1155,5 +1161,7 @@ check "a missing pid record still leaves the turn verdict" "$(vfield "$VHOME/.ag
 R=$(run_verdict "$TSHORT" "The config looks valid." false other)
 check "another session's record gets no verdict" "$(vfield "$R" '"verdict" in r')" "False"
 export VERIFY_WORK_STATE_DB="$SANDBOX/verify-work-state.db"
+
+check "the real turns directory is untouched" "$(ls "$REAL_TURNS" 2>/dev/null | sort | sha256sum)" "$turns_before"
 
 exit $fail

@@ -16,9 +16,11 @@ import fcntl
 import json
 import os
 import re
+import time
 
 # A harness session id as a file name: no separators, no dot-segments.
 SESSION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+TURN_RETENTION_S = 30 * 86400
 
 
 def unwrap_hook_shell(pid: int) -> int:
@@ -79,7 +81,7 @@ def merge_turn(session_id: str, fields: dict) -> bool:
     path = turn_record_path(session_id)
     try:
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        lock = open(path + ".lock", "a")
+        lock = os.fdopen(os.open(path + ".lock", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a")
     except Exception:
         return False
     with lock:
@@ -90,10 +92,30 @@ def merge_turn(session_id: str, fields: dict) -> bool:
                 record = json.load(f)
         except Exception:
             record = None
-        if not isinstance(record, dict) or record.get("session_id") != session_id:
+        new = not isinstance(record, dict) or record.get("session_id") != session_id
+        if new:
             record = {"session_id": session_id}
         record.update(fields)
-        return atomic_write_json(path, record)
+        written = atomic_write_json(path, record)
+    if new:
+        prune_turn_records(os.path.dirname(path))
+    return written
+
+
+def prune_turn_records(directory: str) -> None:
+    """Drop turn records and their locks untouched for TURN_RETENTION_S. Runs when a
+    session's first record is written, so the cost follows new sessions, not stops."""
+    cutoff = time.time() - TURN_RETENTION_S
+    try:
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                try:
+                    if entry.is_file() and entry.stat().st_mtime < cutoff:
+                        os.unlink(entry.path)
+                except Exception:
+                    pass
+    except Exception:
+        pass
 
 
 def atomic_write_json(path: str, obj: object) -> bool:

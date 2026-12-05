@@ -647,7 +647,8 @@ def publish_verdict(payload: dict[str, Any], agent_pid: int, triples: list[tuple
         verdict = verdict_of(triples)
         turn = session_record.merge_turn(session_id, {"verdict": verdict})
         pid = session_record.unwrap_hook_shell(agent_pid)
-        return session_record.merge_fields(pid, session_id, {"verdict": verdict}) or turn
+        session_record.merge_fields(pid, session_id, {"verdict": verdict})
+        return turn
     except Exception:
         return False
 
