@@ -25,7 +25,7 @@ pass=0; fail=0
 json_escape() {
   printf '%s' "$1" \
     | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' \
-    | sed -e ':a' -e 'N' -e '$!ba' -e 's/\n/\\n/g'
+    | awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }'
 }
 
 # run_guard <command-string> [path-override]
