@@ -159,10 +159,10 @@ is_protected_path() {
 # Detect `sh|bash -c <inner>` at raw string level (see git-guard.sh).
 extract_sh_c_inner() {
   _raw=$1
-  _raw=$(printf '%s' "$_raw" | sed 's/^[[:space:]]*//')
+  gp_ltrim "$_raw"; _raw=$_gp
   while :; do
     _pre=$_raw
-    _raw=$(printf '%s' "$_raw" | sed 's/^[A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]][[:space:]]*//')
+    gp_strip_assign "$_raw"; _raw=$_gp
     [ "$_raw" = "$_pre" ] && break
   done
   case "$_raw" in
@@ -174,7 +174,7 @@ extract_sh_c_inner() {
     *) return 1 ;;
   esac
   _inner=${_raw#* -c }
-  _inner=$(printf '%s' "$_inner" | sed 's/^[[:space:]]*//')
+  gp_ltrim "$_inner"; _inner=$_gp
   case "$_inner" in
     \"*\") _inner=${_inner#\"}; _inner=${_inner%\"} ;;
     \'*\') _inner=${_inner#\'}; _inner=${_inner%\'} ;;
@@ -208,8 +208,8 @@ check_segment() {
 
   first=$1
   case "$first" in
-    \"*\") first=$(printf '%s' "$first" | sed 's/^"\(.*\)"$/\1/') ;;
-    \'*\') first=$(printf '%s' "$first" | sed "s/^'\(.*\)'$/\1/") ;;
+    \"*\") gp_unquote '"' "$first"; first=$_gp ;;
+    \'*\') gp_unquote "'" "$first"; first=$_gp ;;
   esac
 
   # Accept first token == rm OR */rm.
@@ -267,7 +267,7 @@ check_command_string() {
   IFS='
 '
   for seg in $_chains; do
-    seg=$(printf '%s' "$seg" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    gp_trim "$seg"; seg=$_gp
     [ -z "$seg" ] && continue
     if ! check_segment "$seg"; then
       IFS=$OLDIFS

@@ -85,7 +85,7 @@ cmd=$(git_peel_timeout_wrapper "$cmd")
 # match works after the wrapper is peeled.
 while :; do
   _pre=$cmd
-  cmd=$(printf '%s' "$cmd" | sed 's/^[A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]][[:space:]]*//')
+  gp_strip_assign "$cmd"; cmd=$_gp
   [ "$cmd" = "$_pre" ] && break
 done
 
