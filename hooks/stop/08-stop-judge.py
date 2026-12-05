@@ -428,9 +428,12 @@ def turn_verdict(items: list[dict], background_live: bool) -> dict:
 
 
 def publish_turn_verdict(agent_pid: int, session_id: str, verdict: dict) -> None:
-    """Merge into the agent's record; merge_fields refuses one naming another session."""
+    """Merge into the session's turn record, which survives a resume, and into the agent's
+    pid record, which older agents-cli releases read; merge_fields refuses one naming
+    another session."""
     import session_record  # beside this script in a version home, ../lib in the repo
 
+    session_record.merge_turn(session_id, {"turnVerdict": verdict})
     session_record.merge_fields(agent_pid, session_id, {"turnVerdict": verdict})
 
 

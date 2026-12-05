@@ -321,6 +321,9 @@ seed_records tv-asks
 run_hook tv-asks cli "$WORKED" '{}' STUB_ITEMS="$ASK_WITH_CHOICES"
 check tv-asks "asks|True|Keep A,Build B|True" "$(turn tv-asks)"
 check "tv foreign record untouched" none "$(turn tv-asks 4243)"
+# The same verdict lands in the session's turn record, which outlives this process.
+check "tv turn record matches the pid record" True "$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1])); p=json.load(open(sys.argv[2])); print(t["session_id"] == "sess-1" and t["turnVerdict"] == p["turnVerdict"])' "$TMP/tv-asks/.agents/.cache/state/turns/sess-1.json" "$TMP/tv-asks/.agents/.cache/state/sessions/$AGENT.json")"
+check "tv no turn record for another session" no "$([ -e "$TMP/tv-asks/.agents/.cache/state/turns/sess-other.json" ] && echo yes || echo no)"
 # A message that asks two things carries both, so the card shows each one.
 seed_records tv-two-asks
 run_hook tv-two-asks cli "$WORKED" '{}' STUB_ITEMS='{"items":[{"kind":"provide_fact","actor":"owner","quote":"Send me the code and I will confirm it."},{"kind":"decide_scope","actor":"owner","quote":"ZEBRA-QUOKKA-7731 should I merge both?","choices":["Merge both","Only #12"]}]}'

@@ -631,8 +631,9 @@ def verdict_of(triples: list[tuple[str, str, str]]) -> dict[str, Any]:
 
 
 def publish_verdict(payload: dict[str, Any], agent_pid: int, triples: list[tuple[str, str, str]]) -> bool:
-    """Merge the verdict into the session record session-start wrote for this
-    agent, so the owner's surfaces see what only the agent saw before."""
+    """Merge the verdict into the session's turn record, which survives a resume, and
+    into the pid record session-start wrote for this agent, which older agents-cli
+    releases read, so the owner's surfaces see what only the agent saw before."""
     if not triples:
         return False
     try:
@@ -642,8 +643,11 @@ def publish_verdict(payload: dict[str, Any], agent_pid: int, triples: list[tuple
         sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "lib")]
         import session_record
 
+        session_id = str(payload.get("session_id") or "")
+        verdict = verdict_of(triples)
+        turn = session_record.merge_turn(session_id, {"verdict": verdict})
         pid = session_record.unwrap_hook_shell(agent_pid)
-        return session_record.merge_fields(pid, str(payload.get("session_id") or ""), {"verdict": verdict_of(triples)})
+        return session_record.merge_fields(pid, session_id, {"verdict": verdict}) or turn
     except Exception:
         return False
 

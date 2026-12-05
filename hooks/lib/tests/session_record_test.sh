@@ -32,6 +32,29 @@ for case in 'corrupt:{not json' 'list:[1,2]' 'foreign:{"session_id":"sid-2","pid
   check "$name record is left untouched" "$(cat "$SESS/13.json")" "$body"
 done
 
+# merge_turn: the turn record is keyed on the session id, created at the first stop,
+# keeps the other hook's field, refuses an id that is not a plain file name, and
+# replaces a record that is unreadable or names another session.
+TURNS="$SANDBOX/.agents/.cache/state/turns"
+turn() {   # $1 session id, $2 JSON fields -> prints merge_turn's return
+  HOME="$SANDBOX" python3 -I -c 'import json, sys; sys.path.insert(0, sys.argv[1]); import session_record as s; print(s.merge_turn(sys.argv[2], json.loads(sys.argv[3])))' "$LIB" "$1" "$2"
+}
+field() { python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["session_id"], " ".join(sorted(k for k in r if k != "session_id")))' "$1"; }
+check "the first stop creates the turn record" "$(turn sid-t1 '{"verdict": {"state": "open"}}')" "True"
+check "the turn verdict joins the done verdict" "$(turn sid-t1 '{"turnVerdict": {"kind": "asks"}}')" "True"
+check "both verdicts stand in one record" "$(field "$TURNS/sid-t1.json")" "sid-t1 turnVerdict verdict"
+check "the record is owner-only" "$(stat -c %a "$TURNS/sid-t1.json" 2>/dev/null || stat -f %Lp "$TURNS/sid-t1.json")" "600"
+for bad in '' '../x' 'a/b' '.hidden' 'a..b'; do
+  check "id [$bad] is refused" "$(turn "$bad" '{"verdict": {}}')" "False"
+done
+check "nothing escaped the turns directory" "$(ls "$SANDBOX/.agents/.cache/state" | tr '\n' ' ')" "sessions turns "
+printf '{not json' > "$TURNS/sid-t2.json"
+check "a corrupt record is replaced" "$(turn sid-t2 '{"verdict": {"state": "done"}}')" "True"
+check "the replacement holds only this session" "$(field "$TURNS/sid-t2.json")" "sid-t2 verdict"
+printf '{"session_id":"other","turnVerdict":{"kind":"done"}}' > "$TURNS/sid-t3.json"
+turn sid-t3 '{"verdict": {"state": "open"}}' >/dev/null
+check "a record naming another session is replaced" "$(field "$TURNS/sid-t3.json")" "sid-t3 verdict"
+
 # started_own_session: this live shell ($$) reported its own SessionStart only
 # when its record names it, carries an id, and was written after it started.
 if [ "$(uname -s)" = Linux ]; then
