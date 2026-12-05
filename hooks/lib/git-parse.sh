@@ -478,6 +478,9 @@ write_scan_segment() {
 
   # Redirections are syntax, not argv. Heredoc bodies are removed by the
   # consumer before chain splitting.
+  # _write_extract_redirects prints only at a '>', so a segment without one
+  # skips its fork.
+  case $_ws_raw in *'>'*)
   _ws_oldifs=${IFS-}
   IFS='
 '
@@ -487,7 +490,8 @@ write_scan_segment() {
     IFS='
 '
   done
-  IFS=$_ws_oldifs
+  IFS=$_ws_oldifs ;;
+  esac
 
   _ws_oldifs=${IFS-}
   IFS='
