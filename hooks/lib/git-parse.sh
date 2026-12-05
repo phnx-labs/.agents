@@ -20,6 +20,46 @@
 # destinations, then hands them to consumer callbacks. WHAT/WHERE policy lives
 # in the guard, not here — this file only finds commands and destinations.
 
+# gp_* set $_gp without a fork: each guard runs them per command segment, where a
+# `$(printf | sed)` costs a process. sed works per line, so a multi-line value
+# still takes the sed expression each replaces, keeping the result identical.
+_gp_nl='
+'
+gp_ltrim() { # sed 's/^[[:space:]]*//'
+  case $1 in *"$_gp_nl"*) _gp=$(printf '%s' "$1" | sed 's/^[[:space:]]*//'); return ;; esac
+  _gp=${1#"${1%%[![:space:]]*}"}
+}
+gp_trim() { # sed 's/^[[:space:]]*//;s/[[:space:]]*$//'
+  case $1 in *"$_gp_nl"*) _gp=$(printf '%s' "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'); return ;; esac
+  _gp=${1#"${1%%[![:space:]]*}"}
+  _gp=${_gp%"${_gp##*[![:space:]]}"}
+}
+# Sets _gp_a to a leading `NAME=value` followed by whitespace, and _gp_r to the
+# text after that whitespace; returns 1 when $1 does not start with one.
+_gp_split_assign() {
+  case $1 in [_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ]*=*) ;; *) return 1 ;; esac
+  case ${1%%=*} in *[!_0-9abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ]*) return 1 ;; esac
+  _gp_r=${1#*=}
+  _gp_v=${_gp_r%%[[:space:]]*}
+  [ "$_gp_v" = "$_gp_r" ] && return 1
+  _gp_a=${1%%=*}=$_gp_v
+  _gp_r=${_gp_r#"$_gp_v"}
+  _gp_r=${_gp_r#"${_gp_r%%[![:space:]]*}"}
+}
+gp_strip_assign() { # sed 's/^[A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]][[:space:]]*//'
+  case $1 in *"$_gp_nl"*) _gp=$(printf '%s' "$1" | sed 's/^[A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]][[:space:]]*//'); return ;; esac
+  if _gp_split_assign "$1"; then _gp=$_gp_r; else _gp=$1; fi
+}
+gp_lead_assign() { # sed -n 's/^\([A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*\)[[:space:]].*/\1/p'
+  case $1 in *"$_gp_nl"*) _gp=$(printf '%s' "$1" | sed -n 's/^\([A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*\)[[:space:]].*/\1/p'); return ;; esac
+  if _gp_split_assign "$1"; then _gp=$_gp_a; else _gp=""; fi
+}
+gp_unquote() { # $1 = quote char, $2 = value: sed 's/^"\(.*\)"$/\1/' (or the ' form)
+  case $2 in *"$_gp_nl"*) _gp=$(printf '%s' "$2" | sed "s/^$1\\(.*\\)$1\$/\\1/"); return ;; esac
+  _gp=$2
+  case $2 in "$1"*"$1") _gp=${2#"$1"}; _gp=${_gp%"$1"} ;; esac
+}
+
 # git_extract_sh_c_inner <raw> — detect a `sh|bash -c <inner>` wrapper at the
 # raw-string level (BEFORE any token split, so a quoted inner command like
 # `sh -c "git reset --hard"` is not shredded). Strips a leading run of
@@ -27,11 +67,11 @@
 # to the (one-layer-unquoted) inner command and returns 0; returns 1 otherwise.
 git_extract_sh_c_inner() {
   _raw=$1
-  _raw=$(printf '%s' "$_raw" | sed 's/^[[:space:]]*//')
+  gp_ltrim "$_raw"; _raw=$_gp
   # Strip leading VAR=value assignments (POSIX env-var prefix).
   while :; do
     _pre=$_raw
-    _raw=$(printf '%s' "$_raw" | sed 's/^[A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]][[:space:]]*//')
+    gp_strip_assign "$_raw"; _raw=$_gp
     [ "$_raw" = "$_pre" ] && break
   done
   # First word must be sh / bash / absolute path to one.
@@ -45,7 +85,7 @@ git_extract_sh_c_inner() {
     *) return 1 ;;
   esac
   _inner=${_raw#* -c }
-  _inner=$(printf '%s' "$_inner" | sed 's/^[[:space:]]*//')
+  gp_ltrim "$_inner"; _inner=$_gp
   # Strip a single layer of wrapping quotes.
   case "$_inner" in
     \"*\") _inner=${_inner#\"}; _inner=${_inner%\"} ;;
@@ -64,30 +104,30 @@ git_peel_timeout_wrapper() {
   _pt_raw=$1
 
   # Trim leading whitespace.
-  _pt_raw=$(printf '%s' "$_pt_raw" | sed 's/^[[:space:]]*//')
+  gp_ltrim "$_pt_raw"; _pt_raw=$_gp
 
   # Capture leading VAR=value assignments (no spaces inside the assignment).
   # They belong to the inner command; the guard's existing env-prefix handler
   # will strip them itself.
   _pt_env=""
   while :; do
-    _pt_assign=$(printf '%s' "$_pt_raw" | sed -n 's/^\([A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*\)[[:space:]].*/\1/p')
+    gp_lead_assign "$_pt_raw"; _pt_assign=$_gp
     if [ -z "$_pt_assign" ]; then break; fi
     case "$_pt_raw" in
       "$_pt_assign"*) ;;
       *) break ;;
     esac
     _pt_env="$_pt_env $_pt_assign"
-    _pt_raw=$(printf '%s' "$_pt_raw" | sed 's/^[A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]][[:space:]]*//')
-    _pt_raw=$(printf '%s' "$_pt_raw" | sed 's/^[[:space:]]*//')
+    gp_strip_assign "$_pt_raw"; _pt_raw=$_gp
+    gp_ltrim "$_pt_raw"; _pt_raw=$_gp
   done
 
   # First word must be timeout/gtimeout (possibly absolute path, possibly quoted).
   _pt_first=${_pt_raw%%[[:space:]]*}
   _pt_first_raw=$_pt_first
   case "$_pt_first" in
-    \"*) _pt_first=$(printf '%s' "$_pt_first" | sed 's/^"\(.*\)"$/\1/') ;;
-    \'*) _pt_first=$(printf '%s' "$_pt_first" | sed "s/^'\(.*\)'$/\1/") ;;
+    \"*) gp_unquote '"' "$_pt_first"; _pt_first=$_gp ;;
+    \'*) gp_unquote "'" "$_pt_first"; _pt_first=$_gp ;;
   esac
   case "$_pt_first" in
     timeout|gtimeout|*/timeout|*/gtimeout) ;;
@@ -96,7 +136,7 @@ git_peel_timeout_wrapper() {
 
   # Remove the ORIGINAL (possibly quoted) first token.
   _pt_raw=${_pt_raw#"$_pt_first_raw"}
-  _pt_raw=$(printf '%s' "$_pt_raw" | sed 's/^[[:space:]]*//')
+  gp_ltrim "$_pt_raw"; _pt_raw=$_gp
 
   # Skip timeout options. Stop when we consume the required duration argument.
   _pt_done=0
@@ -104,8 +144,8 @@ git_peel_timeout_wrapper() {
     _pt_tok=${_pt_raw%%[[:space:]]*}
     _pt_tok_raw=$_pt_tok
     case "$_pt_tok" in
-      \"*) _pt_tok=$(printf '%s' "$_pt_tok" | sed 's/^"\(.*\)"$/\1/') ;;
-      \'*) _pt_tok=$(printf '%s' "$_pt_tok" | sed "s/^'\(.*\)'$/\1/") ;;
+      \"*) gp_unquote '"' "$_pt_tok"; _pt_tok=$_gp ;;
+      \'*) gp_unquote "'" "$_pt_tok"; _pt_tok=$_gp ;;
     esac
 
     case "$_pt_tok" in
@@ -113,34 +153,34 @@ git_peel_timeout_wrapper() {
         # End-of-options marker: consume it and continue so the next token is
         # treated as the required duration, then the rest is the command.
         _pt_raw=${_pt_raw#"$_pt_tok_raw"}
-        _pt_raw=$(printf '%s' "$_pt_raw" | sed 's/^[[:space:]]*//')
+        gp_ltrim "$_pt_raw"; _pt_raw=$_gp
         ;;
       -k|--kill-after|-s|--signal)
         _pt_raw=${_pt_raw#"$_pt_tok_raw"}
-        _pt_raw=$(printf '%s' "$_pt_raw" | sed 's/^[[:space:]]*//')
+        gp_ltrim "$_pt_raw"; _pt_raw=$_gp
         # Skip the option's argument if present.
         if [ -n "$_pt_raw" ]; then
           _pt_arg=${_pt_raw%%[[:space:]]*}
           _pt_raw=${_pt_raw#"$_pt_arg"}
-          _pt_raw=$(printf '%s' "$_pt_raw" | sed 's/^[[:space:]]*//')
+          gp_ltrim "$_pt_raw"; _pt_raw=$_gp
         fi
         ;;
       --kill-after=*|--signal=*)
         _pt_raw=${_pt_raw#"$_pt_tok_raw"}
-        _pt_raw=$(printf '%s' "$_pt_raw" | sed 's/^[[:space:]]*//')
+        gp_ltrim "$_pt_raw"; _pt_raw=$_gp
         ;;
       --preserve-status|--foreground)
         _pt_raw=${_pt_raw#"$_pt_tok_raw"}
-        _pt_raw=$(printf '%s' "$_pt_raw" | sed 's/^[[:space:]]*//')
+        gp_ltrim "$_pt_raw"; _pt_raw=$_gp
         ;;
       -*)
         _pt_raw=${_pt_raw#"$_pt_tok_raw"}
-        _pt_raw=$(printf '%s' "$_pt_raw" | sed 's/^[[:space:]]*//')
+        gp_ltrim "$_pt_raw"; _pt_raw=$_gp
         ;;
       *)
         # Required duration argument. Consume it; everything after is the command.
         _pt_raw=${_pt_raw#"$_pt_tok_raw"}
-        _pt_raw=$(printf '%s' "$_pt_raw" | sed 's/^[[:space:]]*//')
+        gp_ltrim "$_pt_raw"; _pt_raw=$_gp
         _pt_done=1
         ;;
     esac
@@ -153,19 +193,19 @@ git_peel_timeout_wrapper() {
   # that may prefix the inner wrapper (`timeout 5 BAZ=qux gtimeout 3 rm ...`).
   _pt_check=$_pt_raw
   while :; do
-    _pt_assign=$(printf '%s' "$_pt_check" | sed -n 's/^\([A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*\)[[:space:]].*/\1/p')
+    gp_lead_assign "$_pt_check"; _pt_assign=$_gp
     if [ -z "$_pt_assign" ]; then break; fi
     case "$_pt_check" in
       "$_pt_assign"*) ;;
       *) break ;;
     esac
-    _pt_check=$(printf '%s' "$_pt_check" | sed 's/^[A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]][[:space:]]*//')
-    _pt_check=$(printf '%s' "$_pt_check" | sed 's/^[[:space:]]*//')
+    gp_strip_assign "$_pt_check"; _pt_check=$_gp
+    gp_ltrim "$_pt_check"; _pt_check=$_gp
   done
   _pt_first=${_pt_check%%[[:space:]]*}
   case "$_pt_first" in
-    \"*) _pt_first=$(printf '%s' "$_pt_first" | sed 's/^"\(.*\)"$/\1/') ;;
-    \'*) _pt_first=$(printf '%s' "$_pt_first" | sed "s/^'\(.*\)'$/\1/") ;;
+    \"*) gp_unquote '"' "$_pt_first"; _pt_first=$_gp ;;
+    \'*) gp_unquote "'" "$_pt_first"; _pt_first=$_gp ;;
   esac
   case "$_pt_first" in
     timeout|gtimeout|*/timeout|*/gtimeout)
@@ -175,7 +215,7 @@ git_peel_timeout_wrapper() {
   # Re-prefix env assignments so the inner command still looks like a normal
   # shell invocation to the guard's existing env-prefix handler.
   if [ -n "$_pt_env" ]; then
-    _pt_raw=$(printf '%s %s' "$_pt_env" "$_pt_raw" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+    gp_trim "$_pt_env $_pt_raw"; _pt_raw=$_gp
   fi
 
   printf '%s' "$_pt_raw"
@@ -188,10 +228,10 @@ git_peel_timeout_wrapper() {
 # the host are skipped; flags whose next token is an argument consume it too.
 git_extract_remote_inner() {
   _rr=$1
-  _rr=$(printf '%s' "$_rr" | sed 's/^[[:space:]]*//')
+  gp_ltrim "$_rr"; _rr=$_gp
   while :; do
     _pre=$_rr
-    _rr=$(printf '%s' "$_rr" | sed 's/^[A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]][[:space:]]*//')
+    gp_strip_assign "$_rr"; _rr=$_gp
     [ "$_rr" = "$_pre" ] && break
   done
   case "$_rr" in
@@ -201,17 +241,17 @@ git_extract_remote_inner() {
     */ssh\ *)       _rr=${_rr#*/ssh } ;;
     *) return 1 ;;
   esac
-  _rr=$(printf '%s' "$_rr" | sed 's/^[[:space:]]*//')
+  gp_ltrim "$_rr"; _rr=$_gp
   while [ -n "$_rr" ]; do
     _rw=${_rr%%[[:space:]]*}
     if [ "$_rw" = "$_rr" ]; then _rr=''; else _rr=${_rr#"$_rw"}; fi
-    _rr=$(printf '%s' "$_rr" | sed 's/^[[:space:]]*//')
+    gp_ltrim "$_rr"; _rr=$_gp
     case "$_rw" in
       -b|-c|-D|-E|-e|-F|-I|-i|-J|-L|-l|-m|-O|-o|-p|-Q|-R|-S|-W|-w)
         [ -n "$_rr" ] || return 1
         _ra=${_rr%%[[:space:]]*}
         if [ "$_ra" = "$_rr" ]; then _rr=''; else _rr=${_rr#"$_ra"}; fi
-        _rr=$(printf '%s' "$_rr" | sed 's/^[[:space:]]*//') ;;
+        gp_ltrim "$_rr"; _rr=$_gp ;;
       --) ;;
       -*) ;;
       *)
@@ -246,8 +286,8 @@ git_extract_remote_inner() {
 # for a quoted `-C <path>` argument.
 git_unwrap_quotes() {
   case "$1" in
-    \"*\") printf '%s' "$1" | sed 's/^"\(.*\)"$/\1/' ;;
-    \'*\') printf '%s' "$1" | sed "s/^'\(.*\)'\$/\1/" ;;
+    \"*\") gp_unquote '"' "$1"; printf '%s' "$_gp" ;;
+    \'*\') gp_unquote "'" "$1"; printf '%s' "$_gp" ;;
     *) printf '%s' "$1" ;;
   esac
 }
