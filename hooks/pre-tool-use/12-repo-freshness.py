@@ -87,8 +87,11 @@ def ignored_incoming(top: str, upstream: str) -> list[str] | None:
                and (os.path.isfile(os.path.join(top, p)) or os.path.islink(os.path.join(top, p)))]
     if not present:
         return []
-    out = subprocess.run(["git", "-C", top, "check-ignore", "--stdin", "-z"], input="\0".join(present) + "\0",
-                         capture_output=True, text=True, timeout=3, env=ENV)
+    try:
+        out = subprocess.run(["git", "-C", top, "check-ignore", "--stdin", "-z"], input="\0".join(present) + "\0",
+                             capture_output=True, text=True, timeout=3, env=ENV)
+    except subprocess.TimeoutExpired:
+        return None
     if out.returncode not in (0, 1):
         return None
     return sorted(p for p in out.stdout.split("\0") if p)
