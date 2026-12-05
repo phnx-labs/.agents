@@ -181,7 +181,7 @@ extract_substitution_inner() {  # sets _subst_inner
 check_segment() {
   _seg=$1
 
-  _seg=$(git_peel_timeout_wrapper "$_seg")
+  gp_peel_timeout "$_seg"; _seg=$_gp
 
   if extract_sh_c_inner "$_seg"; then
     if ! check_command_string "$_dash_c_inner"; then return 1; fi

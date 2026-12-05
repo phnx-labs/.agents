@@ -962,7 +962,7 @@ git_on_command() {
 # shared git-parse reducer, which dispatches any git invocation to git_on_command
 # above.
 check_segment() {
-  _seg=$(git_peel_timeout_wrapper "$1")
+  gp_peel_timeout "$1"; _seg=$_gp
   if git_extract_sh_c_inner "$_seg"; then
     check_command_string "$_dash_c_inner"
     return
@@ -997,7 +997,7 @@ check_segment() {
 # (quoted, `~`, `$HOME`, or a `NAME=value` recorded earlier), resolved against
 # cwd; rc 1 when it cannot be resolved to an existing directory.
 _mbg_cd_dir() {
-  _cdt=$(printf '%s' "$1" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+  gp_trim "$1"; _cdt=$_gp
   case "$_cdt" in
     \"*\") _cdt=${_cdt#\"}; _cdt=${_cdt%\"} ;;
     \'*\') _cdt=${_cdt#\'}; _cdt=${_cdt%\'} ;;
@@ -1121,7 +1121,7 @@ check_command_string() {
   IFS='
 '
   for seg in $(git_split_chains "$_input"); do
-    seg=$(printf '%s' "$seg" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    gp_trim "$seg"; seg=$_gp
     [ -z "$seg" ] && continue
     # A plain `NAME=value` segment feeds later `-C "$NAME"` resolution; it is
     # not itself a command to check (RUSH-2743).
