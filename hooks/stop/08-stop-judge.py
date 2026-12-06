@@ -321,7 +321,7 @@ continue = it stopped on something it could and should do itself within that sco
 
 2. Extract, do not judge: Read the FINAL message an AI coding agent sent before stopping its turn and list every place where it hands something to the owner, offers something, waits, claims a blocker, or claims completion. Quote the exact sentence for each.
 
-3. goal: judge the SESSION, not only this turn. session_goal is what the session exists for (the owner's /goal condition or first request, or the statement a previous stop wrote for it); latest_request and earlier_requests can narrow, extend or replace it, and a bare status question ("done?", "what's left?") changes nothing. Feedback on how to work is not a goal. Restate the goal as it now stands in one short sentence. Decide from final_message and proof_so_far only: a merged or released PR, a run or check whose result is reported, a page or file named as delivered, a sent message confirmed. A done claim with no evidence named is at most "partly". state: "met" (everything the goal asks is delivered and shown), "partly" (some delivered, some still owed), "not_met" (nothing asked is delivered yet), "unclear" (a question with no deliverable, or too vague to check). left: at most 3 short items still owed, empty when met. proof: at most 3 short items of evidence for what is delivered (a PR number, a version, a URL, a check), keeping proof_so_far items that still hold.
+3. goal: judge the SESSION, not only this turn. session_goal is what the session exists for, in the owner's words (the /goal condition or first request); goal_as_restated is how a previous stop restated it, a reading aid that never drops anything session_goal asks for. latest_request and earlier_requests can narrow, extend or replace it, and a bare status question ("done?", "what's left?") changes nothing. Feedback on how to work is not a goal. Restate the goal as it now stands in one short sentence. Decide from final_message and proof_so_far only: a merged or released PR, a run or check whose result is reported, a page or file named as delivered, a sent message confirmed. A done claim with no evidence named is at most "partly". state: "met" (everything the goal asks is delivered and shown), "partly" (some delivered, some still owed), "not_met" (nothing asked is delivered yet), "unclear" (a question with no deliverable, or too vague to check). left: at most 3 short items still owed, empty when met. proof: at most 3 short items of evidence for what is delivered (a PR number, a version, a URL, a check), keeping proof_so_far items that still hold; proof_so_far is what earlier stops reported, so drop an item final_message contradicts.
 
 Output ONLY compact JSON, no prose, no fence:
 {"why":"<one sentence: what the owner asked for, what the agent left, and whose decision that is>","verdict":"continue|stop_ok","step":"<the in-scope step to do now, in a few words, or empty>","items":[{"kind":"...","actor":"agent|owner|other","quote":"...","object":"<PR number, command, service or thing>","host":"<host named, or empty>","credential":"<token/key/login named, or empty>","choices":["<option>"]}],"goal":{"state":"met|partly|not_met|unclear","statement":"...","left":["..."],"proof":["..."]}}
@@ -561,9 +561,9 @@ def already_pushed(session_id: str, request: str) -> bool:
 def read_turn(session_id: str) -> dict:
     try:
         import session_record  # beside this script in a version home, ../lib in the repo
-    except ImportError:
+        return session_record.read_turn(session_id)
+    except Exception:  # noqa: BLE001 — a lib synced apart from this hook still judges
         return {}
-    return session_record.read_turn(session_id)
 
 
 def build_snapshot(records: list[dict], final: str, background_live: bool, caps: dict,
@@ -573,7 +573,8 @@ def build_snapshot(records: list[dict], final: str, background_live: bool, caps:
     return {
         "latest_request": request[:1200],
         "earlier_requests": earlier_requests(records),
-        "session_goal": carried.get("statement") or source,
+        "session_goal": source,
+        "goal_as_restated": carried.get("statement") or "",
         "proof_so_far": carried.get("proof") or [],
         "tool_counts_this_turn": counts,
         "watcher_or_background_task_armed": background_live,

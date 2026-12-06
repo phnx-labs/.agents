@@ -382,7 +382,8 @@ check "goal first stop has no proof" '[]' "$(sent goal-first proof_so_far)"
 check "goal partly, three left at most" "partly|merge #12,release,verify live|PR #12 open|Land the fix|True" "$(goal goal-first)"
 # The next stop reads the statement and proof the last one wrote.
 judged goal-first "$MET"
-check "goal carries the statement" '"Land the fix"' "$(sent goal-first session_goal)"
+check "goal keeps the owner's words" '"please land the fix ZEBRA-QUOKKA-7731"' "$(sent goal-first session_goal)"
+check "goal carries the restatement" '"Land the fix"' "$(sent goal-first goal_as_restated)"
 check "goal carries the proof" '["PR #12 open"]' "$(sent goal-first proof_so_far)"
 check "goal met leaves nothing" "met||PR #12 merged,1.2.3 released|Land the fix|True" "$(goal goal-first)"
 # An unjudged stop keeps the last judgment instead of blanking the chip.
@@ -399,6 +400,7 @@ python3 -c "$GOALCMD" > "$TMP/goal-first.jsonl"
 judged goal-first "$PARTLY"
 check "goal from the latest /goal" '"Release 2.0 with ZEBRA-QUOKKA-7731"' "$(sent goal-first session_goal)"
 check "goal new source drops old proof" '[]' "$(sent goal-first proof_so_far)"
+check "goal new source drops the restatement" '""' "$(sent goal-first goal_as_restated)"
 # A reply without a goal, and no carried one, writes none.
 seed_records goal-none
 run_hook goal-none cli "$WORKED" '{}' STUB_ITEMS="$(item offer_extra_work agent)"
