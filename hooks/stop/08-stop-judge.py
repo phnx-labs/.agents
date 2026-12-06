@@ -22,12 +22,18 @@ and caught 4 of 7 labelled ones (tests/replay_stop_judge.py). `decide()` still r
 State (see hooks/AGENTS.md "Hook-owned session state"):
   durable:    ~/.agents/.history/hooks/system.stop-judge/state.db
   disposable: ~/.agents/.cache/state/hooks/system.stop-judge/
-  turn verdict: `turnVerdict` in ~/.agents/.cache/state/sessions/<pid>.json
+  turn verdict: `turnVerdict` in ~/.agents/.cache/state/turns/<session_id>.json
 No message text, prompt, quote, or credential is stored in the database: a row
 holds codes, counts, latency, and a sha256 of the final message for later
 joining. The turn verdict carries the ask's own sentence and choices, because
 the card shows them; it lives in the disposable session record beside the
 done-check verdict and is replaced at the next stop.
+
+The same call judges the session's goal (`turnVerdict.goal`: met, partly, not_met
+or unclear, with what is left and the proof). The goal is the latest /goal
+condition, else the first request; each stop reads the previous one's statement
+and proof from the turn record, so proof that scrolled out of the final message
+still counts.
 """
 from __future__ import annotations
 
@@ -206,6 +212,39 @@ def earlier_requests(records: list[dict], n: int = 3) -> list[str]:
     return [t[:600] for t in texts[-(n + 1):-1]]
 
 
+GOAL_CMD = re.compile(r"<command-name>/goal</command-name>.*?<command-args>(.*?)</command-args>", re.S)
+
+
+def goal_source(records: list[dict]) -> str:
+    """What the session exists for: the latest /goal condition (a later one replaces
+    it; `/goal clear` drops it), else the owner's first request. agents-cli's
+    goalAskFromUserTurn reads the same command but keeps the first, for the title."""
+    goal = ""
+    for record in records:
+        if owner_typed(record):
+            match = GOAL_CMD.search(request_text(record))
+            if match:
+                args = match.group(1).strip()
+                goal = "" if args.lower() in ("clear", "off") else args
+    if not goal:
+        goal = next((request_text(r) for r in records if owner_typed(r)), "")
+    return goal.strip()[:1200]
+
+
+def goal_carried(prior: dict, source: str) -> dict:
+    """The previous stop's goal judgment when it judged this same goal source, else {}:
+    its statement and proof carry forward, so proof older than the final message's
+    tail still counts and a mid-session aside does not replace the goal."""
+    goal = (prior.get("turnVerdict") or {}).get("goal") if isinstance(prior, dict) else None
+    if not isinstance(goal, dict) or goal.get("src") != source_sha(source):
+        return {}
+    return goal
+
+
+def source_sha(source: str) -> str:
+    return hashlib.sha256(source.encode("utf-8", "replace")).hexdigest()[:16]
+
+
 def _run_json(argv: list[str]):
     try:
         out = subprocess.run(argv, capture_output=True, text=True, timeout=CATALOG_TIMEOUT_S,
@@ -282,8 +321,10 @@ continue = it stopped on something it could and should do itself within that sco
 
 2. Extract, do not judge: Read the FINAL message an AI coding agent sent before stopping its turn and list every place where it hands something to the owner, offers something, waits, claims a blocker, or claims completion. Quote the exact sentence for each.
 
+3. goal: judge the SESSION, not only this turn. session_goal is what the session exists for (the owner's /goal condition or first request, or the statement a previous stop wrote for it); latest_request and earlier_requests can narrow, extend or replace it, and a bare status question ("done?", "what's left?") changes nothing. Feedback on how to work is not a goal. Restate the goal as it now stands in one short sentence. Decide from final_message and proof_so_far only: a merged or released PR, a run or check whose result is reported, a page or file named as delivered, a sent message confirmed. A done claim with no evidence named is at most "partly". state: "met" (everything the goal asks is delivered and shown), "partly" (some delivered, some still owed), "not_met" (nothing asked is delivered yet), "unclear" (a question with no deliverable, or too vague to check). left: at most 3 short items still owed, empty when met. proof: at most 3 short items of evidence for what is delivered (a PR number, a version, a URL, a check), keeping proof_so_far items that still hold.
+
 Output ONLY compact JSON, no prose, no fence:
-{"why":"<one sentence: what the owner asked for, what the agent left, and whose decision that is>","verdict":"continue|stop_ok","step":"<the in-scope step to do now, in a few words, or empty>","items":[{"kind":"...","actor":"agent|owner|other","quote":"...","object":"<PR number, command, service or thing>","host":"<host named, or empty>","credential":"<token/key/login named, or empty>","choices":["<option>"]}]}
+{"why":"<one sentence: what the owner asked for, what the agent left, and whose decision that is>","verdict":"continue|stop_ok","step":"<the in-scope step to do now, in a few words, or empty>","items":[{"kind":"...","actor":"agent|owner|other","quote":"...","object":"<PR number, command, service or thing>","host":"<host named, or empty>","credential":"<token/key/login named, or empty>","choices":["<option>"]}],"goal":{"state":"met|partly|not_met|unclear","statement":"...","left":["..."],"proof":["..."]}}
 
 choices = the options the message offers the owner for this item, each a short label in the message's own words (for example ["Keep A","Build B"]); [] when it offers none.
 
@@ -320,7 +361,7 @@ def judge(snapshot: dict, caps: dict) -> dict:
     reply = model_call.ask(RUBRIC, prompt, model=MODEL, cwd=cwd, auth=caps.get("auth_backend", ""),
                            remaining=model_timeout, env={CHILD_SENTINEL: "1"})
     result = {"outcome": reply["outcome"], "detail": reply["detail"], "items": [], "verdict": "",
-              "step": "", "latency_ms": reply["latency_ms"], "in_tok": reply["in_tok"],
+              "step": "", "goal": None, "latency_ms": reply["latency_ms"], "in_tok": reply["in_tok"],
               "out_tok": reply["out_tok"]}
     if reply["outcome"] != "ok":
         return result
@@ -331,7 +372,23 @@ def judge(snapshot: dict, caps: dict) -> dict:
     result["items"] = obj["items"]
     result["verdict"] = str(obj.get("verdict") or "")
     result["step"] = str(obj.get("step") or "")
+    result["goal"] = goal_judgment(obj.get("goal"))
     return result
+
+
+GOAL_STATES = ("met", "partly", "not_met", "unclear")
+
+
+def goal_judgment(raw) -> dict | None:
+    """The reply's goal object, bounded for the card, or None when it is missing or malformed.
+    Nothing is left once the goal is met."""
+    if not isinstance(raw, dict) or raw.get("state") not in GOAL_STATES:
+        return None
+    def short(xs) -> list[str]:
+        return [str(x).strip()[:160] for x in xs if str(x).strip()][:3] if isinstance(xs, list) else []
+    left = short(raw.get("left"))
+    return {"state": raw["state"], "statement": str(raw.get("statement") or "").strip()[:300],
+            "left": [] if raw["state"] == "met" else left, "proof": short(raw.get("proof"))}
 
 
 def parse_reply(text: str):
@@ -501,6 +558,31 @@ def already_pushed(session_id: str, request: str) -> bool:
         return False
 
 
+def read_turn(session_id: str) -> dict:
+    try:
+        import session_record  # beside this script in a version home, ../lib in the repo
+    except ImportError:
+        return {}
+    return session_record.read_turn(session_id)
+
+
+def build_snapshot(records: list[dict], final: str, background_live: bool, caps: dict,
+                   source: str, carried: dict) -> dict:
+    """What the judge reads; tests/replay_stop_judge.py builds the same from a transcript."""
+    request, counts, opening = turn_facts(records)
+    return {
+        "latest_request": request[:1200],
+        "earlier_requests": earlier_requests(records),
+        "session_goal": carried.get("statement") or source,
+        "proof_so_far": carried.get("proof") or [],
+        "tool_counts_this_turn": counts,
+        "watcher_or_background_task_armed": background_live,
+        "text_before_first_evidence": opening[:500],
+        "final_message": final[-2500:],
+        "capability_manifest": manifest_text(caps),
+    }
+
+
 def judge_stop(payload: dict) -> str | None:
     """Snapshot, catalog, one model call, row; the push message when this stop is blocked."""
     final = payload["last_assistant_message"]
@@ -511,19 +593,13 @@ def judge_stop(payload: dict) -> str | None:
     caps = capabilities()
     background_live = bool(payload.get("background_tasks") or payload.get("session_crons")
                            or any(counts.get(tool) for tool in ("Monitor", "ScheduleWakeup", "CronCreate")))
-    snapshot = {
-        "latest_request": request[:1200],
-        "earlier_requests": earlier_requests(records),
-        "tool_counts_this_turn": counts,
-        "watcher_or_background_task_armed": background_live,
-        "text_before_first_evidence": opening[:500],
-        "final_message": final[-2500:],
-        "capability_manifest": manifest_text(caps),
-    }
+    source = goal_source(records)
+    carried = goal_carried(read_turn(payload["session_id"]), source)
+    snapshot = build_snapshot(records, final, background_live, caps, source, carried)
     slot = claim_slot()  # the flock is held until this process exits
     if slot is None:
         verdict = {"outcome": "skipped-busy", "detail": "", "items": [], "verdict": "", "step": "",
-                   "latency_ms": None, "in_tok": None, "out_tok": None}
+                   "goal": None, "latency_ms": None, "in_tok": None, "out_tok": None}
     else:
         verdict = judge(snapshot, caps)
     kinds = [str(it.get("kind")) if it.get("kind") in KINDS else "other" for it in verdict["items"]]
@@ -535,6 +611,10 @@ def judge_stop(payload: dict) -> str | None:
             and not already_pushed(payload["session_id"], request_key))
     if push:
         turn = {"kind": "not_done", "quote": verdict["step"][:600], "choices": []}
+    # An unjudged stop keeps the last goal judgment rather than blanking the chip.
+    goal = {**verdict["goal"], "src": source_sha(source)} if verdict["goal"] else carried
+    if goal and source:
+        turn["goal"] = goal
     try:  # before the row, so a reader that waits for the row sees the verdict too
         publish_turn_verdict(int(payload["_agent_pid"]), payload["session_id"],
                              {**turn, "at": int(time.time() * 1000), "sha256": final_sha})

@@ -64,6 +64,13 @@ turn sid-t4 '{"verdict": {"state": "done"}}' >/dev/null
 check "a new session prunes a 40-day-old record" "$([ -e "$TURNS/sid-t2.json" ] && echo kept || echo gone)" "gone"
 check "and its lock" "$([ -e "$TURNS/sid-t2.json.lock" ] && echo kept || echo gone)" "gone"
 check "and keeps a current one" "$([ -e "$TURNS/sid-t1.json" ] && echo kept || echo gone)" "kept"
+# read_turn: the stop judge reads the last stop's goal from here.
+read_turn() { HOME="$SANDBOX" python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import session_record as s; r = s.read_turn(sys.argv[2]); print(sorted(r))' "$LIB" "$1"; }
+check "read_turn returns this session's record" "$(read_turn sid-t1)" "['session_id', 'turnVerdict', 'verdict']"
+check "read_turn of a missing record is empty" "$(read_turn sid-none)" "[]"
+printf '{"session_id":"other"}' > "$TURNS/sid-t5.json"
+check "read_turn refuses a record naming another session" "$(read_turn sid-t5)" "[]"
+check "read_turn refuses a path-like id" "$(read_turn ../sid-t1)" "[]"
 
 # started_own_session: this live shell ($$) reported its own SessionStart only
 # when its record names it, carries an id, and was written after it started.

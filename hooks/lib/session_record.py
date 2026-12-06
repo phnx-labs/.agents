@@ -72,6 +72,18 @@ def turn_record_path(session_id: str) -> str:
     return os.path.join(os.path.expanduser("~"), ".agents", ".cache", "state", "turns", session_id + ".json")
 
 
+def read_turn(session_id: str) -> dict:
+    """This session's turn record, or {} when it is missing, unreadable or names another session."""
+    if not isinstance(session_id, str) or not SESSION_ID.match(session_id) or ".." in session_id:
+        return {}
+    try:
+        with open(turn_record_path(session_id)) as f:
+            record = json.load(f)
+    except Exception:
+        return {}
+    return record if isinstance(record, dict) and record.get("session_id") == session_id else {}
+
+
 def merge_turn(session_id: str, fields: dict) -> bool:
     """Merge `fields` into this session's turn record, creating it at the first stop.
     A record that is unreadable or names another session is replaced: it can only be a
