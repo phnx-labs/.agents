@@ -358,6 +358,52 @@ run_hook tv-owner cli "$WORKED" '{}' STUB_ITEMS="$(item wait_claim owner)"
 check tv-owner "asks|True||True" "$(turn tv-owner)"
 check "tv no record no crash" "1|merge_or_approve_pr|ok|merge_or_approve_pr|0" "$(row merge)"
 
+# Goal: the same call judges the session's goal; the turn record carries it to the next stop.
+goal() {  # goal <case> -> "state|left|proof|statement|has-src" of turnVerdict.goal in the turn record, or none
+  python3 - "$TMP/$1/.agents/.cache/state/turns/sess-1.json" <<'PY'
+import json, sys
+g = (json.load(open(sys.argv[1])).get("turnVerdict") or {}).get("goal")
+print("|".join([g["state"], ",".join(g["left"]), ",".join(g["proof"]), g["statement"], str(len(g.get("src", "")) == 16)]) if g else "none")
+PY
+}
+sent() {  # sent <case> <key> -> that snapshot field as JSON, from the prompt the judge got on stdin
+  python3 -c 'import json,sys; print(json.dumps(json.loads(open(sys.argv[1]).read().split("\n",1)[1])[sys.argv[2]]))' "$TMP/$1/stub.log.stdin" "$2"
+}
+judged() {  # judged <case> <items-json>: run the hook again in an existing case home on its transcript
+  env -u CLAUDE_CODE_EXECPATH -u CLAUDE_CODE_OAUTH_TOKEN HOME="$TMP/$1" PATH="$BIN:$PATH" CLAUDE_CODE_ENTRYPOINT=cli CLAUDE_CONFIG_DIR="$TMP/$1/cfg" \
+    STUB_LOG="$TMP/$1/stub.log" STUB_BUNDLES="$FILE_AUTH" STUB_ITEMS="$2" "${@:3}" python3 "$HOOK" < "$TMP/$1.payload" > /dev/null 2>&1
+}
+MET='{"items":[{"kind":"done_claim","actor":"agent","quote":"Shipped."}],"goal":{"state":"met","statement":"Land the fix","left":["stale"],"proof":["PR #12 merged","1.2.3 released"]}}'
+PARTLY='{"items":[],"goal":{"state":"partly","statement":"Land the fix","left":["merge #12","release","verify live","a fourth"],"proof":["PR #12 open"]}}'
+seed_records goal-first
+run_hook goal-first cli "$WORKED" '{}' STUB_ITEMS="$PARTLY"
+check "goal from the first request" '"please land the fix ZEBRA-QUOKKA-7731"' "$(sent goal-first session_goal)"
+check "goal first stop has no proof" '[]' "$(sent goal-first proof_so_far)"
+check "goal partly, three left at most" "partly|merge #12,release,verify live|PR #12 open|Land the fix|True" "$(goal goal-first)"
+# The next stop reads the statement and proof the last one wrote.
+judged goal-first "$MET"
+check "goal carries the statement" '"Land the fix"' "$(sent goal-first session_goal)"
+check "goal carries the proof" '["PR #12 open"]' "$(sent goal-first proof_so_far)"
+check "goal met leaves nothing" "met||PR #12 merged,1.2.3 released|Land the fix|True" "$(goal goal-first)"
+# An unjudged stop keeps the last judgment instead of blanking the chip.
+judged goal-first '' STUB_MODE=garbage
+check "goal kept through an unjudged stop" "met||PR #12 merged,1.2.3 released|Land the fix|True" "$(goal goal-first)"
+# A malformed goal is dropped; the turn verdict still lands.
+judged goal-first '{"items":[],"goal":{"state":"finished","left":[]}}'
+check "goal malformed falls back to the carried one" "met||PR #12 merged,1.2.3 released|Land the fix|True" "$(goal goal-first)"
+# A /goal replaces the first request, and a new goal source starts over: no carried statement or proof.
+GOALCMD="$WORKED
+u('<command-name>/goal</command-name>\n<command-message>goal</command-message>\n<command-args>Release 2.0 with ZEBRA-QUOKKA-7731</command-args>')
+a_tool('t3','Read'); res('t3')"
+python3 -c "$GOALCMD" > "$TMP/goal-first.jsonl"
+judged goal-first "$PARTLY"
+check "goal from the latest /goal" '"Release 2.0 with ZEBRA-QUOKKA-7731"' "$(sent goal-first session_goal)"
+check "goal new source drops old proof" '[]' "$(sent goal-first proof_so_far)"
+# A reply without a goal, and no carried one, writes none.
+seed_records goal-none
+run_hook goal-none cli "$WORKED" '{}' STUB_ITEMS="$(item offer_extra_work agent)"
+check "goal absent when not judged" none "$(goal goal-none)"
+
 # Per-account home: the hook lives at accounts/claude/<id>/.claude/hooks/, so neither
 # CLAUDE_CODE_EXECPATH, the version-home layout, nor PATH finds claude. The claude that
 # fired the hook is its ancestor process; the hook finds it there. Before that fallback, live rows on this layout read error/no-claude.
