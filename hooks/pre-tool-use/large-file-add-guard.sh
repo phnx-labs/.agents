@@ -75,6 +75,7 @@ for _cand in "$_LIB_DIR/../lib/git-parse.sh" "${HOME}/.agents/.system/hooks/lib/
 done
 unset _LIB_DIR _cand
 if ! command -v git_scan_segment >/dev/null 2>&1 \
+  || ! command -v gp_split_chains >/dev/null 2>&1 \
   || ! command -v git_peel_timeout_wrapper >/dev/null 2>&1; then
   printf 'large-file-add-guard: shared git-parse lib not found — refusing to run a git add unchecked (fail-closed). Ensure ~/.agents/.system/hooks/lib/git-parse.sh is present.\n' >&2
   exit 2
@@ -245,7 +246,8 @@ check_command_string() {
   OLDIFS=$IFS
   IFS='
 '
-  for seg in $(git_split_chains "$1"); do
+  gp_split_chains "$1"
+  for seg in $_gp; do
     gp_may_run git "$seg" || [ $? -ne 1 ] || continue   # only a definite no skips
     gp_trim "$seg"; seg=$_gp
     [ -z "$seg" ] && continue

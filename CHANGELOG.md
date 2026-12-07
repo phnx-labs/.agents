@@ -78,6 +78,8 @@
 
 ### Fixed
 
+- **main-branch-guard takes about half the time on ordinary commands.** It reads the payload's fields with one `jq` instead of three, and skips the `sed` and `awk` passes when the text shows they have nothing to find. `ls` starts 2 programs instead of 9. Answers are unchanged.
+
 - **secrets-guard is about twice as fast on long text, and judges the outer command around a substitution.** A line that cannot hold a command it refuses is skipped without starting a process. After reading a command substitution it used to lose track of the command around it; that one is now judged too.
 
 - **git-guard, rm-guard and large-file-add-guard are faster on long commands.** A line that cannot run `git` or `rm` is skipped without starting a process. On a 6 KB script in a heredoc rm-guard goes from about 130 to 40 ms and the other two from about 145 to 80 ms; answers are unchanged.

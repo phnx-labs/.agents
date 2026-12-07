@@ -87,15 +87,34 @@ if ! command -v _json_field >/dev/null 2>&1; then
 fi
 
 input=$(cat)
+
+# One jq for the three fields of an ordinary Bash call, instead of one each. It answers
+# only for a single document whose three fields are plain strings, where _json_field
+# would print exactly these; anything else prints nothing and takes the calls below.
+_us=$(printf '\037')
+_fields=$(printf '%s' "$input" | jq -rs '
+  if length == 1 then .[0] else empty end
+  | [.tool_name, .cwd, .tool_input.command]
+  | select(all(.[]; type == "string" and . != "" and (endswith("\n") | not)
+      and (contains("\u001f") | not) and (contains("\u0000") | not)))
+  | select(.[0] == "Bash") | join("\u001f")' 2>/dev/null) || _fields=""
+
 # Fail CLOSED if no JSON parser is available — the guard can't tell which tool is
 # firing, so it must not silently allow a possible default-branch mutation.
-if ! tool=$(_json_field "$input" tool_name toolName); then
+if [ -n "$_fields" ]; then
+  tool=Bash
+elif ! tool=$(_json_field "$input" tool_name toolName); then
   printf 'main-branch-guard: no JSON parser succeeded (malformed payload or jq/node/python unavailable) — refusing the tool call unchecked (fail-closed).\n' >&2
   exit 2
 fi
 [ -z "$tool" ] && exit 0
 
-cwd=$(_json_field "$input" cwd) || cwd=""   # cwd is shared by both harnesses
+if [ -n "$_fields" ]; then
+  _fields=${_fields#*"$_us"}
+  cwd=${_fields%%"$_us"*}
+else
+  cwd=$(_json_field "$input" cwd) || cwd=""   # cwd is shared by both harnesses
+fi
 # Windows harnesses send backslash-separated, drive-letter-rooted cwds
 # (C:\Users\..., I:\Vault\...). The POSIX tools below (case globs, dirname,
 # git) expect forward slashes, so normalize once, up front.
@@ -108,7 +127,7 @@ deny_reason=""
 # the default branch. Facts only; this guard still decides allow/deny itself.
 # Resolve the lib relative to this script so it works both from the system
 # install (~/.agents/.system/...) and from a worktree checkout of this repo.
-_MBG_DIR=$(CDPATH= cd "$(dirname "$0")" 2>/dev/null && pwd)
+_MBG_DIR=$(CDPATH= cd "${0%/*}" 2>/dev/null && pwd) || _MBG_DIR=""
 _GIT_FACTS_READY=0
 for _cand in \
   "$_MBG_DIR/../../../hooks/lib/git-facts.sh" \
@@ -380,7 +399,11 @@ esac
 
 # --- Bash branch: block writes and git mutations in primary working trees ------
 # Parser presence already confirmed by the tool_name extraction above.
-cmd=$(_json_field "$input" tool_input.command toolInput.command) || cmd=""
+if [ -n "$_fields" ]; then
+  cmd=${_fields#*"$_us"}
+else
+  cmd=$(_json_field "$input" tool_input.command toolInput.command) || cmd=""
+fi
 [ -z "$cmd" ] && exit 0
 
 # --- shared git-command parser ---------------------------------------------
@@ -405,6 +428,7 @@ unset _LIB_DIR _cand
 if ! command -v git_scan_segment >/dev/null 2>&1 \
   || ! command -v write_scan_segment >/dev/null 2>&1 \
   || ! command -v git_extract_remote_inner >/dev/null 2>&1 \
+  || ! command -v gp_split_chains >/dev/null 2>&1 \
   || ! command -v git_peel_timeout_wrapper >/dev/null 2>&1; then
   printf 'main-branch-guard: shared git-parse lib not found — refusing the tool call unchecked (fail-closed). Ensure ~/.agents/.system/hooks/lib/git-parse.sh is present.\n' >&2
   exit 2
@@ -1203,6 +1227,7 @@ _mbg_ungroup() {
 # (`cd wt && cd - && git add`, `cd wt && x & git add`, `cd wt && c\d p && git add`).
 # Anything else keeps the session cwd (fail closed).
 _mbg_leading_cd() {
+  case "$1" in *cd*'&&'*) ;; *) return 0 ;; esac   # nothing for the patterns below
   _lc=$(printf '%s\n' "$1" | sed -n '1{s/^[[:space:]]*//;p;}')
   _lt=$(printf '%s' "$_lc" | sed -nE "s/^cd[[:space:]]+(\"[^\"]*\"|'[^']*'|[^[:space:]&|;<>()\"']+)[[:space:]]*&&.*/\\1/p")
   [ -n "$_lt" ] || return 0
@@ -1283,7 +1308,8 @@ check_command_string() {
   OLDIFS=$IFS
   IFS='
 '
-  for seg in $(git_split_chains "$_input"); do
+  gp_split_chains "$_input"
+  for seg in $_gp; do
     gp_trim "$seg"; seg=$_gp
     [ -z "$seg" ] && continue
     # A plain `NAME=value` segment feeds later `-C "$NAME"` resolution; it is
