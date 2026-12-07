@@ -78,6 +78,8 @@
 
 ### Fixed
 
+- **main-branch-guard follows `cd`.** A write or `git add` reached through a `cd` in a subshell, a group or after `if`, `for` and the like, or through `~`, a variable or a partly quoted path, is judged where it lands, and so is `git --work-tree`. A `cd` only ever adds a checkout to judge against; a subshell's ends at its `)`.
+
 - **main-branch-guard reads where a command writes far more often.** Paths under `~`, `$HOME` or a variable set from them, quoted or escaped spaces, and destinations followed by redirections (`2>/dev/null`, `2>&1>file`) are judged by the real target, for `git -C` as well as for `cp`, `mv`, `tee` and redirects. `~/.agents/.system` is treated as the checkout it is. Fewer false refusals too: a copy out of a primary checkout with `2>/dev/null`, a write to `$HOME/Downloads`, and a shell write of a plain file in the checkout's gitignored `.agents/scratch/`, which the file tools already allowed. git-guard shares the parser and now sees the subcommand behind a quoted `-C` path.
 
 - **A headless run an agent starts no longer takes over that agent's tab.** `04-session-identity.sh` walked up from its agent to the nearest `by-pid/` file, so a `claude -p` an agent ran through its shell rewrote the agent's session id and kept its terminal and launch ids: a zion tab showed a one-second run from `/tmp` (yosemite-s0, 2026-10-19). The walk now stops at an ancestor that reported its own SessionStart (`started_own_session` in `hooks/lib/session_record.py`); the nested session gets its own entry without the terminal and launch ids it inherited.

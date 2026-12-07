@@ -351,6 +351,7 @@ git_split_chains() {
 # runs git_extract_sh_c_inner itself BEFORE calling this.
 git_scan_segment() {
   GIT_C_PATH=''
+  GIT_WORK_TREE_PATH=''   # --work-tree: where git writes besides GIT_C_PATH
   # Restore default IFS so `set -- $1` splits on space/tab/newline. The caller
   # flipped IFS to newline-only to iterate chain segments.
   unset IFS
@@ -418,8 +419,10 @@ git_scan_segment() {
                            done ;;
                        esac
                      fi ;;
-      --git-dir=*|--work-tree=*|--namespace=*) shift ;;
-      --git-dir|--work-tree|--namespace)      shift; [ $# -gt 0 ] && shift ;;
+      --work-tree=*) gp_unwrap "${1#*=}"; GIT_WORK_TREE_PATH=$_gp; shift ;;
+      --work-tree)   shift; if [ $# -gt 0 ]; then gp_unwrap "$1"; GIT_WORK_TREE_PATH=$_gp; shift; fi ;;
+      --git-dir=*|--namespace=*) shift ;;
+      --git-dir|--namespace)                  shift; [ $# -gt 0 ] && shift ;;
       -c)            shift; [ $# -gt 0 ] && shift ;;
       --no-pager|--paginate|--no-replace-objects|--bare|--exec-path=*|--literal-pathspecs|--no-optional-locks)
                      shift ;;

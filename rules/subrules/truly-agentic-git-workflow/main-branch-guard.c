@@ -262,7 +262,7 @@ static char *existing_dir(const char *path, int include_self) {
 
 static List vars;             /* names _mbg_note_assignment recorded */
 static char *dest_cwd;        /* WRITE_DEST_CWD; NULL when a cd made it unknowable */
-static int cd_seen, cd_primary;
+static int cd_seen, cd_primary, cd_write; /* cd_write: a cd may put relative writes in a primary */
 
 static int assigned(const char *name, size_t n) {
   if (n == 4 && !memcmp(name, "HOME", 4)) return 1; /* _mbg_var_get always knows it */
@@ -311,7 +311,7 @@ static void write_to(const char *p) {
     return;
   }
   if (p[0] != '/' && !starts(p, "~/")) {
-    if (!dest_cwd) defer("write-after-cd");
+    if (!dest_cwd || cd_write) defer("write-after-cd");
     p = join(dest_cwd, "/", p);
   }
   p = lexical(p);
@@ -417,7 +417,10 @@ static int note_assignment(const char *s) {
   if (wrapped(v, '"') || wrapped(v, '\'')) { v++; v[strlen(v) - 1] = 0; }
   size_t m = strlen(v);
   int subst = (m >= 3 && starts(v, "$(") && v[m - 1] == ')') || wrapped(v, '`');
-  if (!subst && strpbrk(v, " \t")) return 0;
+  if (!subst && strpbrk(v, " \t")) {
+    if (strpbrk(v, "\"'\\") || s[n + 1] == '"' || s[n + 1] == '\'') push(&vars, dupn(s, n));
+    return 0;
+  }
   push(&vars, dupn(s, n));
   return 1;
 }
@@ -425,18 +428,25 @@ static int note_assignment(const char *s) {
 /* _mbg_note_cd and _mbg_leading_cd. The shell may move cwd to a leading cd; here
  * cwd never moves, so a cd into a possible primary tree defers every later git
  * write, and so does a relative -C after any cd. */
-static void note_cd(const char *arg) {
+static void note_cd(const char *arg, int grouped) {
   cd_seen = 1;
+  if (grouped || strpbrk(arg, "\"'\\)") || *arg == '-') cd_primary = cd_write = 1;
   if (globby(arg)) defer("cd-glob");
   while (blank(*arg)) arg++;
   char *a = dupn(arg, strlen(arg));
   if (wrapped(a, '"') || wrapped(a, '\'')) { a++; a[strlen(a) - 1] = 0; }
   else if (!*a || *a == '-' || strpbrk(a, " \t")) return;
   if (a[0] == '~' && (!a[1] || a[1] == '/')) a = join(home, a + 1, "");
-  else if (a[0] == '$' && resolvable(a)) { cd_primary = 1; return; }
+  else if (a[0] == '$' && resolvable(a)) { cd_primary = cd_write = 1; return; }
   if (strpbrk(a, "$`")) return;
-  if (a[0] != '/') a = join(cwd, "/", a);
-  if (is_dir(a) && maybe_primary(a)) cd_primary = 1;
+  if (a[0] != '/') {
+    if (!dest_cwd) { cd_primary = cd_write = 1; return; }
+    const char *from = dest_cwd[0] == '~' ? join(home, dest_cwd + 1, "") : dest_cwd;
+    char *b = join(from, "/", a);
+    if (is_dir(b) && maybe_primary(b)) cd_primary = cd_write = 1;
+    a = join(cwd, "/", a);
+  }
+  if (is_dir(a) && maybe_primary(a)) cd_primary = cd_write = 1;
 }
 
 static const char *strip_assigns(const char *s) {
@@ -610,7 +620,9 @@ static void scan_git(const char *seg) {
       if (c[0] == '~' || ((c[0] == '"' || c[0] == '\'') && !wrapped(c, c[0])) || strstr(c, "$HOME") || strstr(c, "${HOME}")) defer("git-odd-path");
       if (wrapped(c, '"') || wrapped(c, '\'')) { c++; c[strlen(c) - 1] = 0; }
       if (c[0] == '~' || strpbrk(c, "\"'")) defer("git-odd-path");
-    } else if (!strcmp(t.v[i], "-c") || !strcmp(t.v[i], "--git-dir") || !strcmp(t.v[i], "--work-tree") || !strcmp(t.v[i], "--namespace")) {
+    } else if (starts(t.v[i], "--work-tree")) {
+      defer("work-tree");
+    } else if (!strcmp(t.v[i], "-c") || !strcmp(t.v[i], "--git-dir") || !strcmp(t.v[i], "--namespace")) {
       if (++i == t.n) return;
       if (globby(t.v[i])) defer("git-glob");
     }
@@ -668,6 +680,19 @@ static void check_segment(const char *seg, int depth) {
   scan_git(seg);
 }
 
+/* _mbg_ungroup */
+static const char *ungroup(const char *s, int *grouped) {
+  static const char *const LEAD[] = {"(", "{ ", "! ", "if ", "do ", "then ", "else ", "elif ", "while ", "until ", NULL};
+  for (const char *const *l = LEAD; *l;) {
+    if (!starts(s, *l)) { l++; continue; }
+    s += strlen(*l);
+    while (blank(*s)) s++;
+    *grouped = 1;
+    l = LEAD;
+  }
+  return s;
+}
+
 /* check_command_string */
 static void check_command(const char *cmd, int depth) {
   if (depth > MAX_DEPTH) defer("depth");
@@ -675,8 +700,14 @@ static void check_command(const char *cmd, int depth) {
   for (size_t i = 0; i < segs.n; i++) {
     const char *s = segs.v[i];
     if (note_assignment(s)) continue;
-    if (starts(s, "cd") && blank(s[2])) note_cd(s + 3);
+    int grouped = 0;
+    s = ungroup(s, &grouped);
+    if (!*s) continue;
+    int cd = starts(s, "cd") && blank(s[2]);
+    if (cd) note_cd(s + 3, grouped);
+    char *keep = dest_cwd;
     check_segment(s, depth);
+    if (grouped) dest_cwd = keep;
   }
 }
 
