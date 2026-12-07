@@ -175,10 +175,11 @@ fi
 # --max-age 120: the daemon stores this roster every minute or two, and gathering a new
 # one takes 2 to 4 s, which every session start waited for. So a row may be up to two
 # minutes old; PRs above are read live. An agents-cli without the option refuses it at
-# once, and the plain call gathers as before, inside the same 8 s.
+# once, and the plain call gathers as before, inside the same 8 s. Keep that limit roomy:
+# a timeout here reads the same as "nothing is running".
 CAP=5
 if command -v agents >/dev/null 2>&1; then
-  (_to 8 sh -c 'agents ps --json --local --max-age 120 || agents ps --json --local' 2>/dev/null | ROOTS="$roots" python3 -c '
+  (_to 8 sh -c 'out=$(agents ps --json --local --max-age 120) && printf %s "$out" || agents ps --json --local' 2>/dev/null | ROOTS="$roots" python3 -c '
 import json, os, sys
 self_sid, cap = sys.argv[1], int(sys.argv[2])
 # Every root the project binds, not just the one repo the caller sits in.
