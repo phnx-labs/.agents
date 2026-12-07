@@ -75,7 +75,8 @@ except subprocess.TimeoutExpired:
 # point at one Linear project, so the def id identifies the local checkout set
 # while the board name identifies the work.
 #
-# Measured cost: two CLI calls, 0.28-0.31s each on an idle box.
+# Measured cost: two CLI calls, 0.3 s each on an idle box and about 1 s on a busy one,
+# started together.
 resolve_project_context() {
   local at="${1:-$PWD}"
   PROJECT_DEF_NAME=""
@@ -85,6 +86,11 @@ resolve_project_context() {
 
   command -v agents >/dev/null 2>&1 || return 0
   command -v python3 >/dev/null 2>&1 || return 0
+
+  local tmp_list
+  tmp_list=$(mktemp 2>/dev/null) || return 0
+  _to 3 agents projects list --json > "$tmp_list" 2>/dev/null < /dev/null &
+  local list_pid=$!
 
   # `view <dir> --json` returns {name, linear:{name,projectId}, root}; .name is
   # the local def id. (It does not carry every repos[].path, so PROJECT_ROOTS
@@ -96,12 +102,13 @@ try:
 except Exception:
     pass
 ' 2>/dev/null || true)
-  [ -n "$PROJECT_DEF_NAME" ] || return 0
+  wait "$list_pid" 2>/dev/null || true
+  if [ -z "$PROJECT_DEF_NAME" ]; then rm -f "$tmp_list"; return 0; fi
 
   # One `list` call carries every def, so the board name and the bound repo
   # paths come out of the same round trip.
   local answer
-  answer=$(_to 3 agents projects list --json 2>/dev/null | PROJECT_DEF_NAME="$PROJECT_DEF_NAME" python3 -c '
+  answer=$(PROJECT_DEF_NAME="$PROJECT_DEF_NAME" python3 -c '
 import json, os, sys
 want = os.environ.get("PROJECT_DEF_NAME") or ""
 try:
@@ -138,7 +145,8 @@ for d in defs:
         # A newline inside a path would desync the line-oriented contract.
         print(p.replace("\n", " "))
     break
-' 2>/dev/null || true)
+' < "$tmp_list" 2>/dev/null || true)
+  rm -f "$tmp_list"
 
   [ -n "$answer" ] || return 0
   PROJECT_NAME=$(printf '%s\n' "$answer" | sed -n '1p')
