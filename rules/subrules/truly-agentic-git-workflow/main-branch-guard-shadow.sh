@@ -18,11 +18,15 @@ if [ ! -x "$bin" ] || [ "$src" -nt "$bin" ]; then
     (
       umask 077
       mkdir -p "$state" || exit 0
+      # One compiler at a time; a lock left by a killed build expires.
+      find "$state/building" -prune -mmin +5 -exec rmdir {} \;
+      mkdir "$state/building" || exit 0
       # Without the command line tools, macOS answers `cc` with an install dialog.
       if [ "$(uname)" != Darwin ] || xcode-select -p; then
         cc -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -O2 -o "$bin.$$" "$src" && mv -f "$bin.$$" "$bin"
       fi
       : > "$state/tried"
+      rmdir "$state/building"
     ) </dev/null >/dev/null 2>&1 &
   fi
   exec sh "$guard"
@@ -34,10 +38,13 @@ printf '%s' "$input" | sh "$guard"
 rc=$?
 (
   umask 077
-  why=$(printf '%s' "$input" | "$bin")
-  fast=$?
-  printf '%s %s %s\n' "$fast" "$rc" "$why" >> "$state/shadow.log"
-  if [ "$fast" -eq 0 ] && [ "$rc" -ne 0 ]; then
+  # "<reason>\n=<rc>", cut short so a replaced binary cannot fill memory.
+  out=$({ printf '%s' "$input" | "$bin"; printf '=%s' "$?"; } | head -c 80)
+  fast=${out##*=}
+  why=${out%%=*}
+  if [ "$(wc -c < "$state/shadow.log")" -gt 1000000 ]; then mv -f "$state/shadow.log" "$state/shadow.log.1"; fi
+  printf '%s %s %s\n' "$fast" "$rc" "${why%?}" >> "$state/shadow.log"
+  if [ "$fast" = 0 ] && [ "$rc" -ne 0 ]; then
     set -- "$state"/wrong-allow.*
     if [ $# -lt 20 ]; then printf '%s' "$input" > "$state/wrong-allow.$$"; fi
   fi

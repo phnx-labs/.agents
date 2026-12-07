@@ -424,6 +424,7 @@ static int note_assignment(const char *s) {
  * write, and so does a relative -C after any cd. */
 static void note_cd(const char *arg) {
   cd_seen = 1;
+  if (globby(arg)) defer("cd-glob");
   while (blank(*arg)) arg++;
   char *a = dupn(arg, strlen(arg));
   if (wrapped(a, '"') || wrapped(a, '\'')) { a++; a[strlen(a) - 1] = 0; }

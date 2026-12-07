@@ -39,6 +39,7 @@ def fixture():
     git("-C", f"{root}/repo", "worktree", "add", "-q", "-b", "ext", f"{root}/ext")
     os.symlink(f"{root}/repo", f"{root}/plain/link")
     os.symlink(f"{root}/repo/src", f"{root}/plain/srclink")
+    open(f"{root}/plain/cd link", "w").close()
     os.symlink(f"{root}/ext", f"{root}/repo/extlink")
     return root, env
 
@@ -151,7 +152,7 @@ def must_defer(root):
         bash('echo "x <<EOF"\ngit add f\nEOF', R), bash("cat <<EOF\ngit add f\nNOPE", R), bash("cat <<<EOF\ngit add f\nEOF", R),
         bash(f"D={R}; git -C $D add f"), bash(f"D={R}; echo x > $D/f"), bash("sh -c 'git add f'", R), bash(f'bash -c "echo x > {R}/f"'),
         bash(f"git -C {PL}/link add f"), bash(f"git -C {PL}/srclink add f"), bash("echo x > srclink/f"), bash(f"echo x > {R}/.agents/worktrees/wt/../../../f"), bash("true | git add f", R), bash("false || git add f", R),
-        bash("[=g]it add f", G), bash("cp a * /tmp/ok", G),
+        bash("[=g]it add f", G), bash("cp a * /tmp/ok", G), bash("cd ?ink; git add f"), bash("cd ?ink && git add f"),
     ]
 
 
