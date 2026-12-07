@@ -39,6 +39,16 @@ if command -v cc >/dev/null 2>&1; then
   start=$(date +%s); out=$(run "$T/repo" 'git add f' 2>&1); rc=$?; took=$(( $(date +%s) - start ))
   check "a hanging binary delays nothing, even with the output captured (${took}s)" '[ $rc -eq 2 ] && [ $took -lt 4 ]'
 
+  printf '#!/bin/sh\nexec yes\n' > "$STATE/allow"
+  before=$(wc -l < "$STATE/shadow.log"); run "$T/repo" 'git add f'; rc=$?
+  for _ in $(seq 50); do [ "$(wc -l < "$STATE/shadow.log")" -gt "$before" ] && break; sleep 0.1; done
+  check "endless output is cut off" '[ $rc -eq 2 ] && [ "$(wc -l < "$STATE/shadow.log")" -gt "$before" ] && [ "$(wc -c < "$STATE/shadow.log")" -lt 2000 ]'
+
+  mkdir -p "$T/slow"; printf '#!/bin/sh\necho x >> "%s/compilers"\nexec sleep 5\n' "$T" > "$T/slow/cc"; chmod +x "$T/slow/cc"
+  rm -f "$STATE/allow" "$STATE/tried"
+  for _ in 1 2 3 4 5; do PATH="$T/slow:$PATH" run "$T/repo" 'ls'; done
+  check "a slow compiler is started once" '[ "$(wc -l < "$T/compilers")" -eq 1 ]'
+
   cc -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -O2 -o "$T/allow" "$DIR/main-branch-guard.c"
   if ! python3 "$DIR/main-branch-guard-diff.py" "$T/allow" --count "${MBG_DIFF_COUNT:-300}" > "$T/diff" 2>&1; then cat "$T/diff"; fi
   check "no wrong allow on generated commands" 'tail -1 "$T/diff" | grep -qx "0 wrong allows"'

@@ -24,6 +24,7 @@ MUTANTS = {
     "sh -c is not opened": ("check_command(q, depth + 1);", ";"),
     "env prefixes hide git": ("size_t i = skip_assigns(&t);\n  if (i == t.n) return;\n  char *g", "size_t i = 0;\n  if (i == t.n) return;\n  char *g"),
     "a glob can pose as an assignment": ('if (globby(t->v[i])) defer("glob-assignment");', ";"),
+    "a glob can name the cd target": ('if (globby(arg)) defer("cd-glob");', ""),
     "a glob can expand to -t": ('if (globby(a)) defer("write-glob");', ""),
     "repeated JSON keys": ('defer("json-duplicate");', ";"),
     "malformed JSON numbers": ("static void digits(void) {\n  size_t n = strspn(js, \"0123456789\");\n  if (!n) defer(\"json\");", "static void digits(void) {\n  size_t n = strspn(js, \"0123456789\");"),
