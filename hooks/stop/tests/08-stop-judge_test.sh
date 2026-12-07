@@ -500,6 +500,7 @@ check "deadline under the 20 s hook timeout" yes "$([ "$SETTLE_MS" -lt 19000 ] &
 cat > "$BIN/agents" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$HOME/agents-send.log"
+[ -z "${STUB_SEND_FAIL:-}" ]
 STUB
 chmod +x "$BIN/agents"
 GOALED="$LIB
@@ -522,6 +523,23 @@ run_hook notify-cleared cli "$CLEARED" '{}' STUB_ITEMS="$BLOCKED"
 check "/goal clear, no notify" 0 "$(sends notify-cleared)"
 run_hook notify-met cli "$GOALED" '{}' STUB_ITEMS="${BLOCKED/partly/met}"
 check "goal met, no notify" 0 "$(sends notify-met)"
+# A bare /goal reports status: after /goal clear it sets nothing.
+BARE="$CLEARED
+u('<command-name>/goal</command-name><command-args></command-args>')
+a_tool('t4','Read'); res('t4')"
+run_hook notify-bare cli "$BARE" '{}' STUB_ITEMS="$BLOCKED"
+check "bare /goal after clear, no notify" 0 "$(sends notify-bare)"
+# A new owner message is a new ask: it notifies again.
+FOLLOWUP="$GOALED
+u('ok, and also update the docs')
+a_tool('t5','Read'); res('t5')"
+run_hook notify-goal cli "$FOLLOWUP" '{}' STUB_ITEMS="$BLOCKED"
+check "a new owner message notifies again" 2 "$(sends notify-goal)"
+# A failed send leaves no marker, so the next stop retries.
+run_hook notify-fail cli "$GOALED" '{}' STUB_ITEMS="$BLOCKED" STUB_SEND_FAIL=1
+check "failed send attempted" 1 "$(sends notify-fail)"
+run_hook notify-fail cli "$GOALED" '{}' STUB_ITEMS="$BLOCKED"
+check "failed send retries at the next stop" 2 "$(sends notify-fail)"
 
 echo "08-stop-judge: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
