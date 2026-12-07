@@ -144,7 +144,7 @@ cat > "$SANDBOX/bin/agents" <<'STUB'
 #!/usr/bin/env bash
 [ "$1" = "ps" ] || exit 1
 printf '%s\n' "$*" >> "$PS_LOG"
-case "$*" in *--max-age*) if [ -n "${NO_MAX_AGE:-}" ]; then echo "error: unknown option '--max-age'" >&2; exit 1; fi ;; esac
+case "$*" in *--max-age*) if [ -n "${NO_MAX_AGE:-}" ]; then printf '%s' "${PARTIAL:-}"; echo "error: unknown option '--max-age'" >&2; exit 1; fi ;; esac
 printf '[{"sessionId": "str00001-0000", "kind": "claude", "cwd": "%s", "status": "running", "activity": "working", "pidAlive": true, "lastActivityMs": 1, "topic": "stored row"}]\n' "$FAKE_REPO"
 STUB
 chmod +x "$SANDBOX/bin/agents"
@@ -154,6 +154,8 @@ check_contains "stored roster is listed" "$out" "str00001"
 check_contains "and one call asks for it" "$(cat "$PS_LOG")/$(wc -l < "$PS_LOG" | tr -d ' ')" "ps --json --local --max-age 120/1"
 export NO_MAX_AGE=1; out=$(run_hook "$REPO"); unset NO_MAX_AGE
 check_contains "an older agents-cli still lists sessions" "$out" "str00001"
+export NO_MAX_AGE=1 PARTIAL='[{"sessionId": "cut'; out=$(run_hook "$REPO"); unset NO_MAX_AGE PARTIAL
+check_contains "output of a failed first call is dropped" "$out" "str00001"
 
 # --- 3. cap + "N more" summary ----------------------------------------------
 # Seven working agents in-project, cap is 5 → 5 rows + one "+2 more" line, and
