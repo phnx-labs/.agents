@@ -42,6 +42,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -216,37 +217,37 @@ def earlier_requests(records: list[dict], n: int = 3) -> list[str]:
 GOAL_CMD = re.compile(r"<command-name>/goal</command-name>.*?<command-args>(.*?)</command-args>", re.S)
 
 
-def goal_source(records: list[dict]) -> str:
-    """What the session exists for: the latest /goal condition (a later one replaces
-    it; `/goal clear` drops it), else the owner's first request. agents-cli's
-    goalAskFromUserTurn reads the same command but keeps the first, for the title."""
+def goal_condition(records: list[dict]) -> str:
+    """The /goal condition in force: the latest one set, "" once `/goal clear` or
+    `/goal off` drops it. A bare `/goal` only reports status and changes nothing."""
     goal = ""
     for record in records:
         if owner_typed(record):
             match = GOAL_CMD.search(request_text(record))
-            if match:
-                args = match.group(1).strip()
+            args = match.group(1).strip() if match else ""
+            if args:
                 goal = "" if args.lower() in ("clear", "off") else args
-    if not goal:
-        goal = next((request_text(r) for r in records if owner_typed(r)), "")
+    return goal
+
+
+def goal_source(records: list[dict]) -> str:
+    """What the session exists for: the /goal condition in force, else the owner's
+    first request. agents-cli's goalAskFromUserTurn reads the same command but keeps
+    the first, for the title."""
+    goal = goal_condition(records) or next((request_text(r) for r in records if owner_typed(r)), "")
     return goal.strip()[:1200]
-
-
-def goal_active(records: list[dict]) -> bool:
-    """A /goal is set and not cleared: the owner left the agent to finish on its own."""
-    active = False
-    for record in records:
-        if owner_typed(record):
-            match = GOAL_CMD.search(request_text(record))
-            if match:
-                active = match.group(1).strip().lower() not in ("clear", "off")
-    return active
 
 
 def notify_blocked(session_id: str, request_key: str, turn: dict, goal: dict | None) -> None:
     """Tell the owner a /goal session is stuck on them, once per owner request, through
     `agents send --to owner` (Rush routes it to iMessage/Slack/email per the account's
-    preferences). Detached so a slow send never holds the stop."""
+    preferences). The goal, the ask and its choices leave the machine in that message;
+    only a hash of the request is kept here. The send runs detached, so it never holds
+    the stop, and writes the marker only when it succeeds, so a failed send retries at
+    the next stop."""
+    agents = shutil.which("agents") or str(Path.home() / ".local/bin/agents")
+    if not os.access(agents, os.X_OK):
+        return
     path = cache_dir() / "notified"
     path.mkdir(exist_ok=True, mode=0o700)
     marker = path / hashlib.sha256(session_id.encode()).hexdigest()[:32]
@@ -260,13 +261,10 @@ def notify_blocked(session_id: str, request_key: str, turn: dict, goal: dict | N
     if turn["choices"]:
         lines += ["", "Options: " + " / ".join(turn["choices"])]
     lines += ["", f"Session {session_id[:8]} on {socket.gethostname()}. Reply in that session."]
-    try:
-        subprocess.Popen(["agents", "send", "--to", "owner", "--text", "\n".join(lines)],
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True)
-    except OSError:
-        return
-    marker.write_text(request_sha)
+    subprocess.Popen(["sh", "-c", '"$0" send --to owner --text "$1" && printf %s "$2" > "$3"',
+                      agents, "\n".join(lines), request_sha, str(marker)],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def goal_carried(prior: dict, source: str) -> dict:
@@ -659,9 +657,12 @@ def judge_stop(payload: dict) -> str | None:
                              {**turn, "at": int(time.time() * 1000), "sha256": final_sha})
     except Exception:  # noqa: BLE001 — a home without session_record still records the row
         pass
-    if (not push and verdict["outcome"] == "ok" and turn["kind"] == "asks" and goal_active(records)
-            and (goal or {}).get("state") != "met"):
-        notify_blocked(payload["session_id"], request_key, turn, goal)
+    if (not push and verdict["outcome"] == "ok" and turn["kind"] == "asks"
+            and goal_condition(records) and (goal or {}).get("state") != "met"):
+        try:  # a failed notification never costs the stop its row or its push
+            notify_blocked(payload["session_id"], request_key, turn, goal)
+        except Exception:  # noqa: BLE001
+            pass
     if verdict["outcome"] == "ok":
         would_block, reason = decide(counts, verdict["items"], background_live, caps["bundles"])
     else:
