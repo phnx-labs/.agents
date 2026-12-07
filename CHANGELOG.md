@@ -78,6 +78,8 @@
 
 ### Fixed
 
+- **secrets-guard is about twice as fast on long text, and judges the outer command around a substitution.** A line that cannot hold a command it refuses is skipped without starting a process. After reading a command substitution it used to lose track of the command around it; that one is now judged too.
+
 - **git-guard, rm-guard and large-file-add-guard are faster on long commands.** A line that cannot run `git` or `rm` is skipped without starting a process. On a 6 KB script in a heredoc rm-guard goes from about 130 to 40 ms and the other two from about 145 to 80 ms; answers are unchanged.
 
 - **public-artifact-guard is faster on long commands.** One pass finds the lines that can hold a `git` command, instead of a tokenizer process for nearly each line, and nested `sh -c` commands are opened once. A 6 KB script in a heredoc goes from about 250 ms to about 100 ms; answers are unchanged.

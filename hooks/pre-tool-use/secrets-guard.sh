@@ -193,9 +193,15 @@ check_segment() {
     return 0
   fi
 
+  _captured=0
   if extract_substitution_inner "$_seg"; then
     if ! check_command_string "$_subst_inner"; then return 1; fi
-    # Fall through: the outer segment may ALSO be an agents call.
+    # Fall through: the outer segment may ALSO be an agents call. The recursion
+    # overwrote _seg (sh has no locals; $1 is still this segment), so read it again.
+    gp_peel_timeout "$1"; _seg=$_gp
+    # Set after the recursion, which resets it. A blank capture does not count.
+    extract_substitution_inner "$_seg" || :
+    case "$_subst_inner" in *[[:alnum:]]*) _captured=1 ;; *) _captured=0 ;; esac
   fi
 
   unset IFS
@@ -261,6 +267,9 @@ check_segment() {
           -*) ;;
           *) nonflag=$((nonflag + 1)) ;;
         esac
+        # In a segment with a capture, a `)` may end the command: what follows is not
+        # its arguments. Without one, every argument counts, whatever it ends in.
+        case "$_captured$a" in 1*'('*) ;; 1*')'|1*')"') break ;; esac
       done
       if [ "$nonflag" -ge 2 ]; then
         set_deny "secrets.get-bundle-key" \
@@ -302,6 +311,15 @@ check_command_string() {
   IFS='
 '
   for seg in $_chains; do
+    # Every denial needs `secrets` as a typed word, here or in a nested command this
+    # text holds, or a wildcard that expands to it. Skip other lines before the forks
+    # reading them costs: most of a long PR body. extract_substitution_inner deletes
+    # quoted text first, which can join one: with two single quotes and a `$`, read it.
+    case $seg in
+      *secrets*|*[*?[]*) ;;
+      *\'*\'*) case $seg in *'$'*) ;; *) continue ;; esac ;;
+      *) continue ;;
+    esac
     gp_trim "$seg"; seg=$_gp
     [ -z "$seg" ] && continue
     if ! check_segment "$seg"; then
