@@ -284,6 +284,20 @@ Create a worktree off the freshly-fetched default branch, then work there:
 then edit under \$REPO/.agents/worktrees/<slug>/, commit there, push, and open a PR."
 }
 
+# guard_own_dir <existing dir> — true for the directories the installed guards run from:
+# the hook shims and this guard's compiled half. They are in no checkout, but a write
+# there switches a guard off. Compared by inode, so a symlink or another case is the same.
+_MBG_AGENTS=${AGENTS_REAL_HOME:-${HOME:-}}/.agents/.cache
+guard_own_dir() {
+  [ "$1" -ef "$_MBG_AGENTS/shims/hooks" ] || [ "$1" -ef "$_MBG_AGENTS/state/hooks/main-branch-guard" ]
+}
+set_own_deny() {   # $1 = what is blocked
+  deny_reason="Blocked: $1 is one of the installed guards' own files.
+
+agents-cli writes them (\`agents sync\`, or the guard's own build). Change a hook in its
+source repo through a linked worktree and a PR instead."
+}
+
 # --- File-tool branch ------------------------------------------------------
 case "$tool" in
   Write|Edit|MultiEdit|NotebookEdit)
@@ -338,6 +352,11 @@ case "$tool" in
         *../*|*/..) ;;   # traversal — fall through to the real check below
         *) exit 0 ;;
       esac
+    fi
+    if guard_own_dir "$d"; then
+      set_own_deny "'$fp'"
+      printf '%s\n' "$deny_reason" >&2
+      exit 2
     fi
     if in_primary_tree "$d"; then
       # A gitignored path can never be committed and never dirties the tracked
@@ -547,6 +566,14 @@ write_on_destination() {
   # Explicit always-safe destinations; avoid a remote round-trip for the
   # documented artifact readback pattern and agent-owned state.
   # ~/.agents/.system is the checkout these guards run from, not agent state.
+  if [ -z "$_wd_host" ]; then
+    _wd_own=$_wd_path
+    case "$_wd_own" in '~/'*) _wd_own=${HOME}/${_wd_own#'~/'} ;; esac
+    if guard_own_dir "$_wd_own" || guard_own_dir "${_wd_own%/*}/"; then
+      set_own_deny "$_wd_kind destination '$_wd_own'"
+      return 1
+    fi
+  fi
   case "$_wd_path" in
     '~/.agents/.system'|'~/.agents/.system/'*) ;;
     '~/.agents'|'~/.agents/'*) return 0 ;;

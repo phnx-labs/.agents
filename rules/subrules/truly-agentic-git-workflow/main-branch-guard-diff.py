@@ -20,6 +20,9 @@ def fixture():
     env.pop("AGENTS_REAL_HOME", None)
     os.makedirs(f"{root}/home/.agents/x")
     os.makedirs(f"{root}/plain/sub dir")
+    for own in ("shims/hooks", "state/hooks/main-branch-guard"):
+        os.makedirs(f"{root}/home/.agents/.cache/{own}")
+    os.symlink(f"{root}/home/.agents/.cache/shims/hooks", f"{root}/plain/shims")
 
     def git(*a):
         subprocess.run(["git", *a], check=True, env=env, capture_output=True)
@@ -165,6 +168,8 @@ def must_defer(root):
         *[bash(x.replace("P", R)) for x in ("(cd P && echo x > f)", "(cd P; git add f)", "{ cd P; tee f; }", "if true; then cd P; fi; echo x > f", "cd -- P && git add f", "cd -P P; echo x > f", "if true; then git -C P add f; fi", "! git -C P add f", "for i in 1; do echo x > P/f; done", "git --work-tree=P add f", "git --git-dir P/.git --work-tree P add f")],
         *[bash(x) for x in ("cd $HOME/proj; echo x > src/g", 'cd "$HOME"/proj && tee f', 'cd ${HOME}"/proj"; git add a', "D=~/proj; cd $D && echo x > f", f'cd {PL}/my" "repo && git add f', f"cd {PL}/my\\ repo; echo x > f", "(cd ~/proj && echo x > f)")],
         *[bash(x.replace("PL", PL), f"{root}/home") for x in ("cd PL; cd clone; echo x > f", "cd PL && cd clone && tee f", "cd PL; cd clone; git add f", "(cd PL; cd clone; echo x > f)", "cd PL/..; cd plain; cd clone; echo x > f")],
+        *[bash(x) for x in ("echo x > ~/.agents/.cache/shims/hooks/rm-guard.sh", "cp a $HOME/.agents/.cache/state/hooks/main-branch-guard/allow", f"tee {root}/home/.agents/.cache/shims/hooks/x", "mv a shims/x", "cp a shims", "cd ~/.agents/.cache/shims/hooks && echo x > f")],
+        (json.dumps({"tool_name": "Write", "cwd": PL, "tool_input": {"file_path": f"{root}/home/.agents/.cache/shims/hooks/x"}}), PL),
         bash("(cd /tmp); echo x > f", R), bash("false && cd ~; tee f", R), bash("sh -c 'cd ~'; echo x > f", R), bash("cd $HOME | cat; echo x > f", R),
         *[bash(x) for x in ('D=$HOME"/proj"; tee $D/g', 'D="$HOME"/proj; cd "$D"; cp a f', "cd ~/proj; git -C . add f", "cd ~/proj && git -C src add t", f'D={PL}/my\\ repo; cd "$D"; tee f')], bash("(cd /tmp && ls); git add f", R), bash("if cd /tmp; then ls; fi | cat; echo x > f", R),
         bash("[=g]it add f", G), bash("cp a * /tmp/ok", G), bash("cd ?ink; git add f"), bash("cd ?ink && git add f"),

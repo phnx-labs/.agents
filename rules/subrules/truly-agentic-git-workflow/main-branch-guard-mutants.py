@@ -26,6 +26,7 @@ MUTANTS = {
     "a glob can pose as an assignment": ('if (globby(t->v[i])) defer("glob-assignment");', ";"),
     "a grouped cd is ignored": ("if (grouped || strpbrk(arg,", "if (strpbrk(arg,"),
     "commands behind ( and keywords are not judged": ("s = ungroup(s, &grouped);", ";"),
+    "the guards' own files are ordinary": ('defer("guard-own-file");', ";"),
     "--work-tree is ignored": ('defer("work-tree");', ";"),
     "a glob can name the cd target": ('if (globby(arg)) defer("cd-glob");', ""),
     "a glob can expand to -t": ('if (globby(a)) defer("write-glob");', ""),

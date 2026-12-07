@@ -242,6 +242,16 @@ static int maybe_primary(const char *dir) {
   }
 }
 
+/* guard_own_dir */
+static void not_own(const char *dir) {
+  const char *real = getenv("AGENTS_REAL_HOME"), *h = real && *real ? real : home;
+  static const char *const OWN[] = {"/.agents/.cache/shims/hooks", "/.agents/.cache/state/hooks/main-branch-guard", NULL};
+  struct stat a, b;
+  if (stat(dir, &a)) return;
+  for (const char *const *o = OWN; *o; o++)
+    if (!stat(join(h, *o, ""), &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino) defer("guard-own-file");
+}
+
 /* The nearest existing directory at or above an absolute path. */
 static char *existing_dir(const char *path, int include_self) {
   if (path[0] != '/') defer("relative-path");
@@ -316,6 +326,7 @@ static void write_to(const char *p) {
   }
   p = lexical(p);
   if (strstr(p, "/.agents/worktrees/")) return;
+  not_own(existing_dir(p[0] == '~' ? join(home, "/", p + 2) : p, 1));
   int system_repo = !strcmp(p, "~/.agents/.system") || starts(p, "~/.agents/.system/");
   if (!system_repo && (!strcmp(p, "~/.agents") || starts(p, "~/.agents/"))) return;
   if (!strcmp(p, "/dev/null") || !strcmp(p, "/dev/stdout") || !strcmp(p, "/dev/stderr") || !strcmp(p, "/dev/tty") || starts(p, "/dev/fd/")) return;
@@ -747,6 +758,7 @@ int main(void) {
     vet(p);
     if (strpbrk(p, "\\\n") || drive(p)) defer("odd-path");
     if (p[0] != '/') p = join(cwd, "/", p);
+    not_own(existing_dir(p, 0));
     if (maybe_primary(existing_dir(p, 0))) defer("file-primary");
     allow();
   }
