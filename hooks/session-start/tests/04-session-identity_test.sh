@@ -73,6 +73,15 @@ check "launcher actor preserved"          "$(regfld actor)"      "muqsit@example
 check "launcher initiatedBy preserved"    "$(regfld initiatedBy)" "human"
 check "launcher process identity preserved" "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["processIdentity"]["startTicks"])' "$REG_FILE")" "123"
 
+# T1b: the tmux socket rides beside the pane; pane ids are per tmux server.
+seed '{"pid":'"$SELF"',"agent":"claude","tmuxPane":"%0","tmuxSocket":"/launcher.sock"}'
+echo '{"session_id":"sid-sock"}' | TMUX="/other.sock,1,0" bash "$HOOK" >/dev/null
+check "launcher tmuxSocket preserved"     "$(regfld tmuxSocket)" "/launcher.sock"
+seed '{"pid":'"$SELF"',"agent":"claude"}'
+echo '{"session_id":"sid-sock"}' | TMUX="/user.sock,42,0" TMUX_PANE="%0" bash "$HOOK" >/dev/null
+check "tmuxSocket from TMUX env"          "$(regfld tmuxSocket)" "/user.sock"
+check "tmuxPane from TMUX_PANE env"       "$(regfld tmuxPane)"   "%0"
+
 # T2: Grok delivers the id only via env.
 seed '{"pid":'"$SELF"',"agent":"grok","terminalId":"GK-tab-9","launchId":"LID-grok"}'
 GROK_SESSION_ID="sid-grok" bash "$HOOK" < /dev/null >/dev/null

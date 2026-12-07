@@ -80,6 +80,7 @@
 
 ### Fixed
 
+- `session-identity` records the tmux socket (`tmuxSocket`, from `$TMUX`) beside `tmuxPane` in the pid registry and keeps the launcher's value on rewrite. tmux pane ids are per server, so agents-cli needs both to tell `%0` in your own tmux from `%0` on the agents socket (phnx-labs/agi-cli#4144).
 - **Session start waits about a third less for the Linear brief.** The project lookup, the main request and the lane count run together instead of one after the other. The brief is unchanged.
 
 - **Session start waits about a third less for the in-flight list.** `inject-repo-inflight` accepts the session roster the daemon stores every minute or two (agents-cli 1.23.76), and its two project lookups run together. A listed agent may have stopped up to two minutes ago; PRs are read live.
