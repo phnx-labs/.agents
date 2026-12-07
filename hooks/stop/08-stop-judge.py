@@ -42,6 +42,7 @@ import hashlib
 import json
 import os
 import re
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -229,6 +230,43 @@ def goal_source(records: list[dict]) -> str:
     if not goal:
         goal = next((request_text(r) for r in records if owner_typed(r)), "")
     return goal.strip()[:1200]
+
+
+def goal_active(records: list[dict]) -> bool:
+    """A /goal is set and not cleared: the owner left the agent to finish on its own."""
+    active = False
+    for record in records:
+        if owner_typed(record):
+            match = GOAL_CMD.search(request_text(record))
+            if match:
+                active = match.group(1).strip().lower() not in ("clear", "off")
+    return active
+
+
+def notify_blocked(session_id: str, request_key: str, turn: dict, goal: dict | None) -> None:
+    """Tell the owner a /goal session is stuck on them, once per owner request, through
+    `agents send --to owner` (Rush routes it to iMessage/Slack/email per the account's
+    preferences). Detached so a slow send never holds the stop."""
+    path = cache_dir() / "notified"
+    path.mkdir(exist_ok=True, mode=0o700)
+    marker = path / hashlib.sha256(session_id.encode()).hexdigest()[:32]
+    request_sha = hashlib.sha256(request_key.encode("utf-8", "replace")).hexdigest()
+    try:
+        if marker.read_text() == request_sha:
+            return
+    except OSError:
+        pass
+    lines = [f"Blocked on you: {(goal or {}).get('statement') or 'a /goal session'}", "", turn["quote"][:600]]
+    if turn["choices"]:
+        lines += ["", "Options: " + " / ".join(turn["choices"])]
+    lines += ["", f"Session {session_id[:8]} on {socket.gethostname()}. Reply in that session."]
+    try:
+        subprocess.Popen(["agents", "send", "--to", "owner", "--text", "\n".join(lines)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        return
+    marker.write_text(request_sha)
 
 
 def goal_carried(prior: dict, source: str) -> dict:
@@ -621,6 +659,9 @@ def judge_stop(payload: dict) -> str | None:
                              {**turn, "at": int(time.time() * 1000), "sha256": final_sha})
     except Exception:  # noqa: BLE001 — a home without session_record still records the row
         pass
+    if (not push and verdict["outcome"] == "ok" and turn["kind"] == "asks" and goal_active(records)
+            and (goal or {}).get("state") != "met"):
+        notify_blocked(payload["session_id"], request_key, turn, goal)
     if verdict["outcome"] == "ok":
         would_block, reason = decide(counts, verdict["items"], background_live, caps["bundles"])
     else:

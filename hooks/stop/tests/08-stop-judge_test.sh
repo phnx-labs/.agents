@@ -496,5 +496,32 @@ run_hook push-deadline cli "$WORKED" '{}' STUB_MODE=sleep STOP_JUDGE_TIMEOUT_S=3
 check_silent_exit0 push-deadline
 check "deadline under the 20 s hook timeout" yes "$([ "$SETTLE_MS" -lt 19000 ] && echo yes || echo "no(${SETTLE_MS}ms)")"
 
+# A /goal session stopped on the owner: one `agents send --to owner`, once per owner request.
+cat > "$BIN/agents" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$HOME/agents-send.log"
+STUB
+chmod +x "$BIN/agents"
+GOALED="$LIB
+u('<command-name>/goal</command-name><command-args>land the fix ZEBRA-QUOKKA-7731</command-args>')
+a_tool('t1','Read'); res('t1'); a_tool('t2','Bash','gh pr view 12'); res('t2')"
+CLEARED="$GOALED
+u('<command-name>/goal</command-name><command-args>clear</command-args>')
+a_tool('t3','Read'); res('t3')"
+BLOCKED='{"verdict":"stop_ok","items":[{"kind":"merge_or_approve_pr","actor":"owner","quote":"Merge PR #12?","choices":["Merge","Hold"]}],"goal":{"state":"partly","statement":"Land the fix","left":["merge #12"],"proof":[]}}'
+sends() { sleep 0.3; grep -c -- '--to owner' "$TMP/$1/agents-send.log" 2>/dev/null || echo 0; }
+run_hook notify-goal cli "$GOALED" '{}' STUB_ITEMS="$BLOCKED"
+check_silent_exit0 notify-goal
+check "goal blocked notifies the owner" 1 "$(sends notify-goal)"
+check "notify names the ask and options" yes "$(grep -q 'Merge PR #12?' "$TMP/notify-goal/agents-send.log" && grep -q 'Options: Merge / Hold' "$TMP/notify-goal/agents-send.log" && echo yes)"
+run_hook notify-goal cli "$GOALED" '{}' STUB_ITEMS="$BLOCKED"
+check "same request notifies once" 1 "$(sends notify-goal)"
+run_hook notify-nogoal cli "$WORKED" '{}' STUB_ITEMS="$BLOCKED"
+check "no /goal, no notify" 0 "$(sends notify-nogoal)"
+run_hook notify-cleared cli "$CLEARED" '{}' STUB_ITEMS="$BLOCKED"
+check "/goal clear, no notify" 0 "$(sends notify-cleared)"
+run_hook notify-met cli "$GOALED" '{}' STUB_ITEMS="${BLOCKED/partly/met}"
+check "goal met, no notify" 0 "$(sends notify-met)"
+
 echo "08-stop-judge: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
