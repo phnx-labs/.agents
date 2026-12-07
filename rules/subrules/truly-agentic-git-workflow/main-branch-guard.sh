@@ -149,7 +149,21 @@ unset _MBG_DIR _cand
 # fork-free via the `.git` entry: a directory → primary; a file pointing under
 # `.git/worktrees/` → linked worktree (allow); a file pointing elsewhere (a
 # submodule's `.git/modules/…`, or unknown) → protect.
+#
+# Remembers the last primary and the last other directory: one command asks about the
+# same one several times, and each lookup starts half a dozen processes.
+_ipt_yes=''; _ipt_no=''
 in_primary_tree() {
+  if [ "$1" = "$_ipt_no" ] && [ -n "$1" ]; then _top=''; _cur=''; _def=''; return 1; fi
+  if [ "$1" = "$_ipt_yes" ] && [ -n "$1" ]; then _top=$_ipt_top; _cur=$_ipt_cur; _def=$_ipt_def; return 0; fi
+  if _in_primary_tree "$1"; then
+    _ipt_yes=$1; _ipt_top=$_top; _ipt_cur=$_cur; _ipt_def=$_def
+    return 0
+  fi
+  _ipt_no=$1
+  return 1
+}
+_in_primary_tree() {
   if [ "${_GIT_FACTS_READY:-0}" = 1 ]; then
     git_facts_in_primary_tree "$1"
     return $?
@@ -514,7 +528,15 @@ write_on_destination() {
   case "$_wd_path" in
     '~') _wd_path='~/' ;;
     /*|[A-Za-z]:/*|'~/'*) ;;
-    *) _wd_path=${WRITE_DEST_CWD:-${cwd:-.}}/$_wd_path ;;
+    *)
+      # A cd into a primary tree may govern this write: judge it there as well.
+      if [ -z "$_wd_host" ] && [ -n "$_MBG_CD_GROUP" ]; then
+        _wd_group=$_MBG_CD_GROUP; _MBG_CD_GROUP=''
+        write_on_destination "$_wd_kind" "$_wd_group/$_wd_path" || return 1
+        _MBG_CD_GROUP=$_wd_group
+        _wd_kind=$1; _wd_path=$2; _wd_host=${3:-}
+      fi
+      _wd_path=${WRITE_DEST_CWD:-${cwd:-.}}/$_wd_path ;;
   esac
   _wd_written=$_wd_path
   _wd_path=$(_mbg_lexical_path "$_wd_path")
@@ -658,6 +680,14 @@ _mbg_note_assignment() {
   case "$_av" in
     \"*\") _av=${_av#\"}; _av=${_av%\"} ;;
     \'*\') _av=${_av#\'}; _av=${_av%\'} ;;
+  esac
+  # Quotes or escapes inside the value (`D=$HOME"/x"`): read one word as the shell would.
+  case "$_av" in
+    *'$('*|*'`'*) ;;
+    *[\"\'\\]*)
+      _avt=$(_write_tokenize "$_av")
+      case "$_avt" in *"
+"*) ;; *) case "$_avt" in *[[:space:]]*) _mbg_var_record "$_an" "$_avt"; case "$_avt" in *'$'*) ;; *) return 0 ;; esac ;; *) _av=$_avt ;; esac ;; esac ;;
   esac
   # cwd-equivalent substitutions (the worktree-recipe idiom): they evaluate to
   # the toplevel/cwd where the command runs, so resolve them to the session
@@ -963,12 +993,33 @@ git_on_command() {
       # nothing can be mutated — allow.
       [ "$_c_unres" -eq 1 ] && return 0
       _repo=$(resolve_repo_dir "$cpath")
-      if [ -n "$cpath" ] && [ ! -d "$_repo" ]; then
+      if [ -n "$cpath" ] && [ ! -d "$_repo" ] && [ -z "$_MBG_CD_PRIMARY" ] && [ -z "$GIT_WORK_TREE_PATH" ]; then
         return 0
       fi
+      if [ -n "$cpath" ] && [ ! -d "$_repo" ]; then _repo=/; fi   # judged below only
       if in_primary_tree "$_repo"; then
         set_deny_reason "\`git $_sub\`"
         return 1
+      fi
+      # A relative -C after a cd into a primary tree (deny-only).
+      case "$cpath" in
+        ''|/*|[A-Za-z]:/*) ;;
+        *)
+          if [ -n "$_MBG_CD_PRIMARY" ] && [ -d "$_MBG_CD_PRIMARY/$cpath" ] && in_primary_tree "$_MBG_CD_PRIMARY/$cpath"; then
+            set_deny_reason "\`git $_sub\`"
+            return 1
+          fi ;;
+      esac
+      # --work-tree names a second tree (deny-only).
+      _wt=$GIT_WORK_TREE_PATH
+      case "$_wt" in '$'*) _wt=$(_mbg_expand_leading_var "$_wt") || _wt='' ;; esac
+      case "$_wt" in '~'|'~/'*) _wt="${HOME}${_wt#\~}" ;; esac
+      if [ -n "$_wt" ]; then
+        _wt=$(resolve_repo_dir "$_wt")
+        if [ -d "$_wt" ] && in_primary_tree "$_wt"; then
+          set_deny_reason "\`git $_sub\`"
+          return 1
+        fi
       fi
       # A `cd` earlier in the command named a primary tree (deny-only).
       if [ -z "$cpath" ] && [ -n "$_MBG_CD_PRIMARY" ] && in_primary_tree "$_MBG_CD_PRIMARY"; then
@@ -1054,16 +1105,66 @@ _mbg_cd_dir() {
 #   - ADD (may only deny): any `cd` into a primary tree, anywhere, nested shells
 #     included, is remembered; a later `git add|commit|stage` without `-C` is
 #     then also judged against it.
+_MBG_SUB=0
 _MBG_CD_PRIMARY=""
-_mbg_note_cd() {   # rc 0 when the segment was a `cd`
+_MBG_CD_GROUP=""   # a primary tree a cd named; relative writes are judged there too (deny-only)
+_mbg_note_cd() {   # $1 = segment, $2 = 1 when it was inside ( { or after a keyword
   case "$1" in
     'cd '*) ;;
     *) return 1 ;;
   esac
-  if _cdd=$(_mbg_cd_dir "${1#cd }") && in_primary_tree "$_cdd"; then
-    _MBG_CD_PRIMARY=$_cdd
+  _cda=${1#cd }
+  case "$_cda" in *'('*) ;; *) while :; do case "$_cda" in *')') _cda=${_cda%')'} ;; *) break ;; esac; done ;; esac
+  # Options, and quotes or escapes inside the word: read it as the shell would.
+  case "$_cda" in
+    -*|*[\"\'\\]*)
+      _cdt=$(_write_tokenize "$_cda")
+      _cda=''
+      while IFS= read -r _cdw; do
+        case "$_cdw" in --|-?*) ;; *) _cda=$_cdw; break ;; esac
+      done <<MBGCD
+$_cdt
+MBGCD
+      [ -n "$_cda" ] || return 0
+      _cda="\"$_cda\"" ;;
+  esac
+  if _cdd=$(_mbg_cd_dir "$_cda") && in_primary_tree "$_cdd"; then _MBG_CD_PRIMARY=$_cdd; fi
+  # Where relative writes go: a relative cd starts from the directory an earlier cd set.
+  case "$_cda" in
+    [/~$]*|\"[/~$]*|\'[/~$]*) ;;
+    *)
+      _cdb=${WRITE_DEST_CWD:-${cwd:-.}}
+      case "$_cdb" in '~/'*) _cdb="${HOME}/${_cdb#'~/'}" ;; esac
+      if [ "$_cdb" != "${cwd:-.}" ] && [ -d "$_cdb" ]; then _cdd=$(cwd=$_cdb; _mbg_cd_dir "$_cda") || _cdd=''; fi
+      if [ -n "$_cdd" ] && in_primary_tree "$_cdd"; then _MBG_CD_PRIMARY=$_cdd; fi ;;
+  esac
+  [ -n "$_cdd" ] || return 0
+  if in_primary_tree "$_cdd"; then
+    _MBG_CD_GROUP=$_cdd
+  elif [ "${2:-0}" = 0 ]; then
+    _MBG_CD_GROUP=''
   fi
   return 0
+}
+
+# _mbg_ungroup <segment> — drop leading `(`, `{`, `!` and shell keywords, so the command
+# behind them is judged. Sets _ug, and _ug_group=1 when there was one.
+_mbg_ungroup() {
+  _ug=$1; _ug_group=0
+  # A subshell takes its cd with it: remember what held before `(`, restored at `)`.
+  case "$1" in '('*) if [ "$_MBG_SUB" = 0 ]; then _MBG_SUB=1; _sub_primary=$_MBG_CD_PRIMARY; _sub_group=$_MBG_CD_GROUP; fi ;; esac
+  while :; do
+    case "$_ug" in
+      '('*) _ug=${_ug#?} ;;
+      '{ '*|'! '*) _ug=${_ug#??} ;;
+      'if '*|'do '*) _ug=${_ug#???} ;;
+      'then '*|'else '*|'elif '*) _ug=${_ug#?????} ;;
+      'while '*|'until '*) _ug=${_ug#??????} ;;
+      *) return 0 ;;
+    esac
+    _ug_group=1
+    gp_ltrim "$_ug"; _ug=$_gp
+  done
 }
 
 # _mbg_leading_cd <command> — when the command starts `cd <dir> && …`, <dir>
@@ -1135,6 +1236,15 @@ _mbg_leading_cd() {
   WRITE_DEST_CWD=$_ld
 }
 
+# _mbg_subshell_end <segment> — at the `)` that closes a plain `( … )`, forget its cd.
+# Only when the segment ends in exactly one `)` it did not open; nesting keeps it.
+_mbg_subshell_end() {
+  [ "$_MBG_SUB" = 1 ] || return 0
+  _se=${1#'('}
+  case "$_se" in '('*) _MBG_SUB=2; return 0 ;; *'('*|*'))') return 0 ;; *')') ;; *) return 0 ;; esac
+  _MBG_SUB=0; _MBG_CD_PRIMARY=$_sub_primary; _MBG_CD_GROUP=$_sub_group
+}
+
 check_command_string() {
   _input=$1
   # Heredoc bodies are data, not commands — drop terminated ones before the
@@ -1152,13 +1262,37 @@ check_command_string() {
     # A plain `NAME=value` segment feeds later `-C "$NAME"` resolution; it is
     # not itself a command to check (RUSH-2743).
     if _mbg_note_assignment "$seg"; then continue; fi
+    _mbg_ungroup "$seg"; _seg_end=$seg; seg=$_ug
+    [ -z "$seg" ] && continue
     # A local `cd` feeds the deny-only git check, then still goes through
-    # check_segment so the write scan tracks it for destinations.
-    [ -z "${WRITE_REMOTE_HOST:-}" ] && _mbg_note_cd "$seg" || :
+    # check_segment so the write scan tracks it for destinations. A grouped one does
+    # not: `(cd /tmp); echo x > f` still writes in the original directory.
+    if [ -z "${WRITE_REMOTE_HOST:-}" ] && _mbg_note_cd "$seg" "$_ug_group"; then
+      if [ "$_ug_group" = 1 ]; then
+        case "$seg" in *'>'*) ;; *) _mbg_subshell_end "$_seg_end"; continue ;; esac
+      fi
+    fi
+    # `(cd repo && git log) > out`: what follows the `)` belongs outside the subshell.
+    case "$_MBG_SUB:$seg" in
+      1:*[\"\'\\\(]*) ;;
+      1:*')'*[!\)]*)
+        _sub_head=${seg%%')'*}; _sub_tail=${seg#*')'}
+        case "$_sub_tail" in
+          *')'*) ;;
+          *)
+            if ! check_segment "$_sub_head"; then IFS=$OLDIFS; return 1; fi
+            _mbg_subshell_end 'x)'
+            seg=": $_sub_tail"; _seg_end=$seg ;;
+        esac ;;
+    esac
+    _cd_keep=''
+    [ "$_ug_group" = 1 ] && _cd_keep=$WRITE_DEST_CWD
     if ! check_segment "$seg"; then
       IFS=$OLDIFS
       return 1
     fi
+    if [ -n "$_cd_keep" ]; then WRITE_DEST_CWD=$_cd_keep; fi
+    _mbg_subshell_end "$_seg_end"
   done
   IFS=$OLDIFS
   return 0

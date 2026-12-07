@@ -341,6 +341,27 @@ for _c in "HOME=$MAIN_REPO; echo x > \$HOME/f" "export HOME=$MAIN_REPO; cp /tmp/
 done
 run_guard 0 "agent state through a variable"     "$(bj 'D=$HOME/.agents/artifacts/x; cat > $D/f' "$MAIN_REPO")"
 run_guard 0 "a reassigned HOME outside any repo" "$(bj "HOME=$NOGIT; echo x > \$HOME/proj/f" "$MAIN_REPO")"
+for _c in "(cd $MAIN_REPO && echo x > f)" "{ cd $MAIN_REPO; git add f; }" "if true; then cd $MAIN_REPO; fi; echo x > f" "cd -- $MAIN_REPO && git add f" 'cd $HOME/proj; echo x > f' 'cd "$HOME"/proj && tee f' 'D=~/proj; cd $D && echo x > f' "cd $TMP/my\" \"repo && git add f" "if true; then git -C $MAIN_REPO add f; fi" "! git -C $MAIN_REPO add f" "for i in 1; do echo x > $MAIN_REPO/f; done" "git --work-tree=$MAIN_REPO add f"; do
+  run_guard 2 "reached through cd, a group or a keyword: $_c" "$(bj "$_c" "$NOGIT")"
+done
+for _c in 'D=$HOME"/proj"; tee $D/g' 'cd ~/proj; git -C . add f' 'D="$HOME"/proj; cd "$D"; cp a f'; do
+  run_guard 2 "quoted parts and relative -C: $_c" "$(bj "$_c" "$NOGIT")"
+done
+for _c in 'false && cd ~; tee f' "sh -c 'cd ~'; echo x > f" '(cd /tmp); echo x > f' '(cd /tmp && ls); git add f' 'if true; then cd /tmp; fi; echo x > f'; do
+  run_guard 2 "a grouped cd moves nothing: $_c"   "$(bj "$_c" "$MAIN_REPO")"
+done
+for _c in "(cd $MAIN_REPO && ls); echo x > f" "(cd $MAIN_REPO; git log | head); tee f" "(cd $MAIN_REPO); git status" "cd $TMP/my\ wt && cd sub; ls" "(cd $MAIN_REPO && ls)" "(cd $MAIN_REPO && git log) > /tmp/log" "cd $MAIN_REPO && ls; cd /tmp && echo x > f" 'if [ -f x ]; then echo y > /tmp/z; fi' "for i in 1 2; do echo \$i; done > /tmp/z" '{ ls; pwd; } 2>&1 | head' "cd \$HOME && echo x > notes.txt" 'while read l; do echo "$l"; done < /tmp/z'; do
+  run_guard 0 "ordinary: $_c"                     "$(bj "$_c" "$NOGIT")"
+done
+mkdir -p "$NOGIT/sub"
+run_guard 0 "a relative cd starts from the last one" "$(bj "cd $NOGIT && cd sub; echo x > f" "$MAIN_REPO")"
+run_guard 2 "and may enter a primary that way"    "$(bj "cd $TMP; cd main_repo; echo x > f" "$NOGIT")"
+run_guard 0 "a redirect after the ) is outside"   "$(bj "(cd $MAIN_REPO && git log) > out.txt 2>&1" "$NOGIT")"
+run_guard 2 "one before it is not"                "$(bj "(cd $MAIN_REPO && git log > out.txt) 2>&1" "$NOGIT")"
+run_guard 2 "nor are both"                        "$(bj "(cd $MAIN_REPO && git log > a) > b" "$NOGIT")"
+run_guard 2 "and outside may be the primary"      "$(bj "(cd $NOGIT && ls) > out.txt" "$MAIN_REPO")"
+run_guard 2 "inside the subshell the cd holds"    "$(bj "(cd $MAIN_REPO; ls; echo x > f)" "$NOGIT")"
+run_guard 2 "nested subshells keep it"            "$(bj "( (cd $MAIN_REPO; ls); cd $MAIN_REPO; echo x > f)" "$NOGIT")"
 AS="$MAIN_REPO/.agents/scratch"; mkdir -p "$AS/d" "$MAIN_REPO/sub/scratch"; echo k > "$AS/k"; echo a > "$TMP/a"
 ln -s ../../tracked.txt "$AS/leaf"; ln -s ../../sub "$AS/dir"; ln "$MAIN_REPO/tracked.txt" "$AS/hard"; ln -s sub "$MAIN_REPO/lnk"
 for _c in 'echo x > .agents/scratch/n.txt' 'echo x >> .agents/scratch/k' "R=$MAIN_REPO; cat a > \$R/.agents/scratch/d/n.txt" "cp /tmp/a $AS/b 2>/dev/null" 'ls | tee .agents/scratch/ls.txt'; do
