@@ -1,26 +1,28 @@
 #!/bin/sh
-# main-branch-guard-shadow.sh <main-branch-guard.sh>: run the shell guard, whose
-# answer is the only one used, beside the compiled main-branch-guard.c, and record
-# both. The binary decides nothing until its log shows no wrong allow.
+# main-branch-guard-shadow.sh <main-branch-guard.sh>: answer with the shell guard, then
+# let the compiled main-branch-guard.c judge the same payload and record both.
+# The answer never waits for the binary: it is a file any agent can replace, and a hook
+# that outlives its timeout is ignored by the harness, which would allow the call.
 #
 # State, in ~/.agents/.cache/state/hooks/main-branch-guard/ (mode 0700):
 #   allow           the binary, built here by cc when older than its source
 #   shadow.log      one line per call: <binary rc> <shell rc> <why it deferred>
-#   wrong-allow.*   the payload of each call the binary allowed and the shell did not
+#   wrong-allow.*   payloads the binary allowed and the shell did not, at most 20
 guard=$1
 src=${guard%.sh}.c
 state=${AGENTS_REAL_HOME:-$HOME}/.agents/.cache/state/hooks/main-branch-guard
 bin=$state/allow
 
 if [ ! -x "$bin" ] || [ "$src" -nt "$bin" ]; then
-  # Built in the background, at most once per source version; this call does not wait.
   if [ -f "$src" ] && { [ ! -f "$state/tried" ] || [ "$src" -nt "$state/tried" ]; }; then
     (
       umask 077
-      mkdir -p "$state" && : > "$state/tried" || exit 0
+      mkdir -p "$state" || exit 0
       # Without the command line tools, macOS answers `cc` with an install dialog.
-      [ "$(uname)" != Darwin ] || xcode-select -p || exit 0
-      cc -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -O2 -o "$bin.$$" "$src" && mv -f "$bin.$$" "$bin"
+      if [ "$(uname)" != Darwin ] || xcode-select -p; then
+        cc -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -O2 -o "$bin.$$" "$src" && mv -f "$bin.$$" "$bin"
+      fi
+      : > "$state/tried"
     ) </dev/null >/dev/null 2>&1 &
   fi
   exec sh "$guard"
@@ -28,13 +30,16 @@ fi
 
 input=$(cat; printf .)
 input=${input%.}
-why=$(printf '%s' "$input" | "$bin" 2>/dev/null)
-fast=$?
 printf '%s' "$input" | sh "$guard"
 rc=$?
-{
+(
   umask 077
+  why=$(printf '%s' "$input" | "$bin")
+  fast=$?
   printf '%s %s %s\n' "$fast" "$rc" "$why" >> "$state/shadow.log"
-  if [ "$fast" -eq 0 ] && [ "$rc" -ne 0 ]; then printf '%s' "$input" > "$state/wrong-allow.$$"; fi
-} 2>/dev/null
+  if [ "$fast" -eq 0 ] && [ "$rc" -ne 0 ]; then
+    set -- "$state"/wrong-allow.*
+    if [ $# -lt 20 ]; then printf '%s' "$input" > "$state/wrong-allow.$$"; fi
+  fi
+) </dev/null >/dev/null 2>&1 &
 exit "$rc"

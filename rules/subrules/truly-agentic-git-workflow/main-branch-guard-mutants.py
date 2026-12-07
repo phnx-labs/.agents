@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prove main-branch-guard-diff.py can see a wrong allow: break the binary one rule at
 a time and require the comparison to fail every time. Usage: main-branch-guard-mutants.py [count]
+The default count is 0: the fixed MUST_DEFER cases alone must catch every mutant, without luck.
 """
 import os, subprocess, sys, tempfile
 
@@ -21,13 +22,18 @@ MUTANTS = {
     "a variable -C is never resolved": ("if (c[0] == '$' && resolvable(c)) defer(\"git-variable\");", ""),
     "a variable write is never resolved": ('|| resolvable(p)) defer("write-variable");', ') defer("write-variable");'),
     "sh -c is not opened": ("check_command(q, depth + 1);", ";"),
-    "env prefixes hide git": ("while (i < t.n && strchr(t.v[i], '=')) i++;\n  if (i == t.n) return;\n  char *g", "if (i == t.n) return;\n  char *g"),
+    "env prefixes hide git": ("size_t i = skip_assigns(&t);\n  if (i == t.n) return;\n  char *g", "size_t i = 0;\n  if (i == t.n) return;\n  char *g"),
+    "a glob can pose as an assignment": ('if (globby(t->v[i])) defer("glob-assignment");', ";"),
+    "a glob can expand to -t": ('if (globby(a)) defer("write-glob");', ""),
+    "repeated JSON keys": ('defer("json-duplicate");', ";"),
+    "malformed JSON numbers": ("static void digits(void) {\n  size_t n = strspn(js, \"0123456789\");\n  if (!n) defer(\"json\");", "static void digits(void) {\n  size_t n = strspn(js, \"0123456789\");"),
+    "an empty snake_case field hides its twin": ('defer("json-empty");', ";"),
     "symlinks are not followed": ('if (!realpath(dir, p)) defer("realpath");', "strcpy(p, dir);"),
     ".. is kept in write paths": ('if (!strcmp(c, "..")) { if (st.n) st.n--; }\n    else if', "if"),
     "|| does not split": ("(c == '|' && pv != '>')", "0"),
     "redirects are not scanned": ("scan_redirects(seg);\n  List", "List"),
 }
-count = sys.argv[1] if len(sys.argv) > 1 else "6000"
+count = sys.argv[1] if len(sys.argv) > 1 else "0"
 missed = 0
 with tempfile.TemporaryDirectory() as tmp:
     for name, (old, new) in MUTANTS.items():

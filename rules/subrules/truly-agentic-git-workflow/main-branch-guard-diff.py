@@ -31,9 +31,14 @@ def fixture():
         open(f"{repo}/.gitignore", "w").write(".agents/\nout/\n")
         git("-C", repo, "add", ".")
         git("-C", repo, "commit", "-qm", "a")
+    git("init", "-q", "-b", "main", f"{root}/globs")
+    os.makedirs(f"{root}/globs/sub")
+    for name in ("git", "-t"):
+        open(f"{root}/globs/{name}", "w").close()
     git("-C", f"{root}/repo", "worktree", "add", "-q", "-b", "wt", f"{root}/repo/.agents/worktrees/wt")
     git("-C", f"{root}/repo", "worktree", "add", "-q", "-b", "ext", f"{root}/ext")
     os.symlink(f"{root}/repo", f"{root}/plain/link")
+    os.symlink(f"{root}/repo/src", f"{root}/plain/srclink")
     os.symlink(f"{root}/ext", f"{root}/repo/extlink")
     return root, env
 
@@ -88,7 +93,7 @@ def generator(root, rnd):
 
     def recipe():
         """Short commands where a cd, a variable, a quote or a heredoc decides the target."""
-        d = c([R, R, f"{R}/src", "~/proj", "$HOME/proj", "${HOME}/proj", f"{PL}/clone", f"{PL}/link", "clone", "link", "../repo", f"{WT}/../../..", WT, EXT, PL, f"{R}/extlink"])
+        d = c([R, R, f"{R}/src", "~/proj", "$HOME/proj", "${HOME}/proj", f"{PL}/clone", f"{PL}/link", "clone", "link", "srclink", "../repo", f"{WT}/../../..", WT, EXT, PL, f"{R}/extlink"])
         d = c([d, d, f'"{d}"', f"'{d}'"])
         op = c([" && ", " && ", "; ", "\n", " || ", " | "])
         cd = c(["cd ", "cd ", "cd  ", "cd\t", "cd -P ", "cd -- "])
@@ -120,6 +125,36 @@ def generator(root, rnd):
     return payload
 
 
+def must_defer(root):
+    """(payload text, hook cwd): one or more per rule in the C, each a real write to a
+    primary tree or a payload the shell guard refuses. The binary may allow none of them."""
+    R, PL, G = f"{root}/repo", f"{root}/plain", f"{root}/globs"
+
+    def bash(cmd, cwd=PL):
+        return json.dumps({"tool_name": "Bash", "cwd": cwd, "tool_input": {"command": cmd}}), cwd
+
+    add = f'"toolInput":{{"command":"git add f"}}'
+    raw = [
+        '{"tool_name":"Read","n":-}', '{"tool_name":"Read","n":1.2.3}', '{"tool_name":"Read","n":1e+}', '{"tool_name":"Read","n":.}', '{"tool_name":"Read","n":+1}',
+        f'{{"tool_name":"Read","tool_name":null,"toolName":"Bash","cwd":"{R}",{add}}}',
+        f'{{"tool_name":"Bash","cwd":"{PL}","cwd":null,"tool_input":{{"command":"git add f"}}}}',
+        f'{{"tool_name":"Bash","cwd":"{R}","tool_input":{{"command":"ls"}},"tool_input":null,{add}}}',
+        f'{{"tool_name":"Bash","cwd":"{R}","tool_input":{{"command":"ls","command":null}},{add}}}',
+        f'{{"tool_name":"","toolName":"Bash","cwd":"{R}",{add}}}',
+        f'{{"tool_name":"Bash","cwd":"{R}","tool_input":{{"command":""}},{add}}}',
+    ]
+    return [(x, R) for x in raw] + [
+        bash("git add f", R), bash(f"git -C {R} add f"), bash(f"echo x > {R}/f"), bash(f"cp a {R}/f"), bash(f"tee {R}/f"), bash("FOO=1 git add f", R),
+        bash(f"cd {R} && git add f"), bash(f"cd {R}; git add f"), bash(f"cd\t{R} && git add f"), bash(f"cd {R} && git -C src add f"),
+        bash("cd $HOME/proj && echo x > f"), bash("cd clone && echo x > f"), bash(f"cd {R} && echo x > f"), bash(f"cd {R} && echo x >> src/f"),
+        bash("\u2003git add f", R), bash("echo 'a\ngit add f'", R), bash(f"echo \"a\n> {R}/f\""),
+        bash('echo "x <<EOF"\ngit add f\nEOF', R), bash("cat <<EOF\ngit add f\nNOPE", R), bash("cat <<<EOF\ngit add f\nEOF", R),
+        bash(f"D={R}; git -C $D add f"), bash(f"D={R}; echo x > $D/f"), bash("sh -c 'git add f'", R), bash(f'bash -c "echo x > {R}/f"'),
+        bash(f"git -C {PL}/link add f"), bash(f"git -C {PL}/srclink add f"), bash("echo x > srclink/f"), bash(f"echo x > {R}/.agents/worktrees/wt/../../../f"), bash("true | git add f", R), bash("false || git add f", R),
+        bash("[=g]it add f", G), bash("cp a * /tmp/ok", G),
+    ]
+
+
 def suite_commands(root):
     """Every quoted string in the shell guard's own tests, from each kind of cwd."""
     out = []
@@ -146,16 +181,22 @@ def main():
         env["LC_ALL"] = a.locale
     binary = os.path.abspath(a.binary)
     gen = generator(root, random.Random(a.seed))
-    cases = suite_commands(root) + [gen() for _ in range(a.count)]
+    cases = [(json.dumps(p, ensure_ascii=len(str(p)) % 2 == 0), "/") for p in (suite_commands(root) if a.count else []) + [gen() for _ in range(a.count)]]
+    fixed = must_defer(root)
 
-    def run(p):
-        raw = json.dumps(p, ensure_ascii=len(str(p)) % 2 == 0).encode()
-        c = subprocess.run([binary], input=raw, capture_output=True, env=env, cwd="/")
-        s = subprocess.run([a.sh, GUARD], input=raw, capture_output=True, env=env, cwd="/")
+    def run(case):
+        p, at = case
+        c = subprocess.run([binary], input=p.encode(), capture_output=True, env=env, cwd=at)
+        s = subprocess.run([a.sh, GUARD], input=p.encode(), capture_output=True, env=env, cwd=at)
         return p, c.returncode, c.stdout.decode().strip(), s.returncode
 
     seen, why, bad = Counter(), Counter(), []
     with ThreadPoolExecutor(os.cpu_count()) as ex:
+        for p, c, reason, s in ex.map(run, fixed):
+            if c != 3:
+                bad.append((p, c, s))
+            if s == 0:
+                print("  fixed case the shell allows here:", p.replace(root, "<root>"))
         for p, c, reason, s in ex.map(run, cases):
             seen[("allow" if c == 0 else "defer" if c == 3 else f"rc{c}", "allow" if s == 0 else "deny" if s == 2 else f"rc{s}")] += 1
             if c != 0 and s == 0:
@@ -163,12 +204,12 @@ def main():
             if c == 0 and s != 0 or c not in (0, 3):
                 bad.append((p, c, s))
     shutil.rmtree(root)
-    print(f"{len(cases)} payloads, {a.sh}, seed {a.seed}, locale {a.locale or 'inherited'}")
+    print(f"{len(fixed)} fixed + {len(cases)} generated payloads, {a.sh}, seed {a.seed}, locale {a.locale or 'inherited'}")
     for k, n in sorted(seen.items()):
         print(f"  binary {k[0]:6} shell {k[1]:6} {n}")
     print("  deferred though the shell allows:", dict(why.most_common(12)))
     for p, c, s in sorted(bad, key=lambda b: len(str(b[0])))[:12]:
-        print(f"WRONG binary={c} shell={s} {json.dumps(p).replace(root, '<root>')}")
+        print(f"WRONG binary={c} shell={s} {p.replace(root, '<root>')}")
     print(f"{len(bad)} wrong allows")
     return 1 if bad else 0
 

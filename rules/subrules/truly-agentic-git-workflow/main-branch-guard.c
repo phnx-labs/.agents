@@ -144,6 +144,17 @@ static int slot(int ctx, const char *k) {
   return !strcmp(k, "file_path") ? PATH_ + camel : !strcmp(k, "notebook_path") ? NB + camel : !strcmp(k, "command") ? CMD + camel : -1;
 }
 static int literal(const char *w) { if (!starts(js, w)) return 0; js += strlen(w); return 1; }
+static void digits(void) {
+  size_t n = strspn(js, "0123456789");
+  if (!n) defer("json");
+  js += n;
+}
+static void number(void) {
+  if (*js == '-') js++;
+  if (*js == '0') js++; else digits();
+  if (*js == '.') { js++; digits(); }
+  if (*js == 'e' || *js == 'E') { js++; if (*js == '+' || *js == '-') js++; digits(); }
+}
 static void value(int ctx, int depth) {
   if (depth > 64) defer("json");
   ws();
@@ -157,16 +168,16 @@ static void value(int ctx, int depth) {
       if (*js++ != ':') defer("json");
       ws();
       int f = slot(ctx, k), child = OTHER;
+      static int seen[NFIELDS + 2];
       if (ctx == ROOT && !strcmp(k, "tool_input")) child = INPUT;
       if (ctx == ROOT && !strcmp(k, "toolInput")) child = INPUT_C;
+      /* jq keeps the last of a repeated key, null included. */
+      if ((f >= 0 && seen[f]++) || (child != OTHER && seen[NFIELDS + child - INPUT]++)) defer("json-duplicate");
       if (f >= 0 && *js == '"') {
-        if (field[f]) defer("json-duplicate");
         field[f] = jstring();
       } else if ((f >= 0 || child != OTHER) && literal("null")) {
       } else {
-        static int seen[2];
-        if (f >= 0) defer("json-type");
-        if (child != OTHER && (*js != '{' || seen[child - INPUT]++)) defer("json-type");
+        if (f >= 0 || (child != OTHER && *js != '{')) defer("json-type");
         value(child, depth + 1);
       }
       ws();
@@ -188,13 +199,13 @@ static void value(int ctx, int depth) {
   }
   if (*js == '"') { jstring(); return; }
   if (literal("true") || literal("false") || literal("null")) return;
-  size_t n = strspn(js, "-+0123456789.eE");
-  if (!n) defer("json");
-  js += n;
+  number();
 }
 static char *get(int snake, int camel) {
   char *s = field[snake] ? field[snake] : camel >= 0 ? field[camel] : NULL;
   if (!s) return "";
+  /* jq keeps an empty string; the node and python fallbacks go on to the twin. */
+  if (!*s && camel >= 0 && field[snake] && field[camel]) defer("json-empty");
   for (size_t n = strlen(s); n && s[n - 1] == '\n'; n--) s[n - 1] = 0;
   return s;
 }
@@ -492,6 +503,13 @@ static List tokenize(const char *s) {
   return t;
 }
 
+/* Past leading NAME=value tokens. The shell expands globs here, so `[=g]it` may be git. */
+static size_t skip_assigns(const List *t) {
+  size_t i = 0;
+  for (; i < t->n && strchr(t->v[i], '='); i++) if (globby(t->v[i])) defer("glob-assignment");
+  return i;
+}
+
 static int in(const char *s, const char *const *set) {
   for (; *set; set++) if (!strcmp(s, *set)) return 1;
   return 0;
@@ -503,8 +521,7 @@ static const char *const WRAPPERS[] = {"command", "exec", "nohup", "unbuffer", "
 static void scan_writes(const char *seg) {
   scan_redirects(seg);
   List t = tokenize(seg);
-  size_t i = 0;
-  while (i < t.n && strchr(t.v[i], '=')) i++;
+  size_t i = skip_assigns(&t);
   if (i == t.n) return;
   const char *cmd = t.v[i++];
   if (strpbrk(cmd, "\"'") || globby(cmd)) defer("odd-command-word");
@@ -529,6 +546,7 @@ static void scan_writes(const char *seg) {
   if (!strcmp(b, "install")) defer("install");
   for (; i < t.n; i++) {
     const char *a = t.v[i];
+    if (globby(a)) defer("write-glob"); /* may expand to a file named -t */
     if (!strcmp(b, "tee")) { if (a[0] != '-') write_to(a); continue; }
     if (starts(a, "-t") || starts(a, "--target-directory")) defer("target-directory");
     if (a[0] != '-') dest = a;
@@ -548,8 +566,7 @@ static void scan_git(const char *seg) {
     p += n;
     while (blank(*p)) p++;
   }
-  size_t i = 0;
-  while (i < t.n && strchr(t.v[i], '=')) i++;
+  size_t i = skip_assigns(&t);
   if (i == t.n) return;
   char *g = t.v[i++];
   if (wrapped(g, '"') || wrapped(g, '\'')) { g++; g[strlen(g) - 1] = 0; }
