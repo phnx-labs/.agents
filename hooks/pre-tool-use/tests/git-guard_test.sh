@@ -109,6 +109,19 @@ check_deny_structured "structured deny for git config write" "git config user.em
 
 # --- 1. Blocks destructive ops, in various dressings -------------------------
 check_deny  "plain git reset --hard"                          "git reset --hard HEAD" "reset is denied"
+check_deny 'force push behind -C "a b"' 'git -C "a b" push --force' 'push --force is denied'
+check_deny 'force push behind -C "$HOME"/repo' 'git -C "$HOME"/repo push --force origin main' 'push --force is denied'
+check_deny 'force push behind -C '\''x'\''/y' 'git -C '\''x'\''/y push --force' 'push --force is denied'
+check_deny 'force push behind -C "x y"/z' 'git -C "x y"/z push --force' 'push --force is denied'
+check_deny 'force push behind -C "$A"/b/"c d"' 'git -C "$A"/b/"c d" push --force' 'push --force is denied'
+check_deny 'force push behind -C a/"b c"' 'git -C a/"b c" push --force' 'push --force is denied'
+check_deny 'force push behind -C '\''a'\''"b c"'\''d'\''' 'git -C '\''a'\''"b c"'\''d'\'' push --force' 'push --force is denied'
+check_deny 'force push behind -C a\"b' 'git -C a\"b push --force "x"' 'push --force is denied'
+check_deny 'force push behind -C "a"b"c' 'git -C "a"b"c push --force' 'push --force is denied'
+check_deny 'force push after an escaped space and a real one' 'git -C a\  push --force' 'push --force is denied'
+check_deny 'force push behind an escaped space' 'git -C a\ b push --force' 'push --force is denied'
+check_deny 'force push behind an unclosed quote' 'git -C "a push --force' 'push --force is denied'
+check_allow 'plain push behind -C "a b"' 'git -C "a b" push origin feat'
 check_deny  "git push --force"                                "git push --force origin main" "push --force is denied"
 check_deny  "git -C <path> reset --hard (the original bypass)" "git -C /tmp reset --hard HEAD" "reset is denied"
 check_deny  "chained: benign && destructive"                  "ls -la && git reset --hard" "reset is denied"

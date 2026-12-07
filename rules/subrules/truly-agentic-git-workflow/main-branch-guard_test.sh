@@ -303,6 +303,64 @@ run_guard 0 "write destination under repo-nested worktree path wins first" \
 run_guard 0 "write destination under agent home" \
   "$(bj "cat > '$HOME/.agents/notes.md'" "$MAIN_REPO")"
 
+# --- Targets the parser used to misread -------------------------------------
+HOME_REPO="$HOME/proj"; git_q init "$HOME_REPO"
+SPACE_REPO="$TMP/my repo"; git_q init "$SPACE_REPO"
+mkdir -p "$HOME/.agents"; git_q init "$HOME/.agents/.system"
+SPACE_WT="$TMP/my wt"; git_q -C "$MAIN_REPO" worktree add -b wt-space "$SPACE_WT"
+for _c in '~/proj' '$HOME/proj' '${HOME}/proj' '"$HOME/proj"'; do
+  run_guard 2 "git -C $_c names a primary under home" "$(bj "git -C $_c add f" "$NOGIT")"
+done
+run_guard 2 "git -C with a double-quoted space"  "$(bj "git -C \"$SPACE_REPO\" add f" "$NOGIT")"
+run_guard 2 "git -C with a single-quoted space"  "$(bj "git -C '$SPACE_REPO' commit -m x" "$NOGIT")"
+run_guard 0 "git -C a linked worktree with a space" "$(bj "git -C '$SPACE_WT' add f" "$MAIN_REPO")"
+run_guard 0 "git -C ~ path that does not exist"  "$(bj "git -C ~/nope add f" "$NOGIT")"
+for _r in '2>/dev/null' '2> /dev/null' '> /tmp/log' '>/tmp/log 2>&1' '< /dev/null'; do
+  run_guard 2 "cp into a primary, then $_r"       "$(bj "cp /tmp/a '$MAIN_REPO/f' $_r" "$NOGIT")"
+  run_guard 0 "cp out of a primary, then $_r"     "$(bj "cp '$MAIN_REPO/tracked.txt' /tmp/out $_r" "$MAIN_REPO")"
+done
+for _f in '">x"' "'>x'" '">" f' '"2>f"' '\>x'; do
+  run_guard 2 "a quoted $_f is a file name, not a redirect" "$(bj "cp /tmp/a $_f" "$MAIN_REPO")"
+done
+run_guard 2 ">&file writes a file"               "$(bj 'echo x >&f' "$MAIN_REPO")"
+for _c in 'echo x >&2' '(ls 2>&1)' 'x=$(ls 2>&1)' 'echo $(ls 2>&1) | cat' 'echo `ls 2>&1`' '{ ls 2>&1; }' 'exec 3>&-' 'ls >/dev/null 2>&1'; do
+  run_guard 0 "only descriptors: $_c"            "$(bj "$_c" "$MAIN_REPO")"
+done
+for _c in "echo x 2>&1>$MAIN_REPO/f" "echo x >&2>$MAIN_REPO/f" "cp /tmp/a 2>>2>> $MAIN_REPO/f" "echo x >/tmp/a>$MAIN_REPO/f" "cp /tmp/a <&- $MAIN_REPO/f"; do
+  run_guard 2 "a redirect beside another: ${_c%%$TMP*}" "$(bj "$_c" "$NOGIT")"
+done
+run_guard 0 "adjacent redirects outside any repo" "$(bj 'echo x >/tmp/a2>&1>/tmp/b <&-' "$MAIN_REPO")"
+for _c in 'echo x > $HOME/proj/f' 'cp /tmp/a "${HOME}/proj"' 'tee $HOME"/proj"/f' 'mv /tmp/a ${HOME}/proj/f' 'cp /tmp/a ~/proj'; do
+  run_guard 2 "a write under home: $_c"          "$(bj "$_c" "$NOGIT")"
+done
+for _c in 'echo x > $HOME/.agents/.cache/x' 'cp /tmp/a ${HOME}/notes.txt' 'cp /tmp/a ~' 'echo x > $OTHER/f'; do
+  run_guard 0 "home, but no checkout: $_c"       "$(bj "$_c" "$MAIN_REPO")"
+done
+for _c in "HOME=$MAIN_REPO; echo x > \$HOME/f" "export HOME=$MAIN_REPO; cp /tmp/a \$HOME/f" 'D=$HOME/proj; echo x > $D/f' 'D=~/proj; git -C $D add f' 'D=$HOME/proj; cd $D && git add f'; do
+  run_guard 2 "home through a variable: ${_c##*;}" "$(bj "$_c" "$NOGIT")"
+done
+run_guard 0 "agent state through a variable"     "$(bj 'D=$HOME/.agents/artifacts/x; cat > $D/f' "$MAIN_REPO")"
+run_guard 0 "a reassigned HOME outside any repo" "$(bj "HOME=$NOGIT; echo x > \$HOME/proj/f" "$MAIN_REPO")"
+AS="$MAIN_REPO/.agents/scratch"; mkdir -p "$AS/d" "$MAIN_REPO/sub/scratch"; echo k > "$AS/k"; echo a > "$TMP/a"
+ln -s ../../tracked.txt "$AS/leaf"; ln -s ../../sub "$AS/dir"; ln "$MAIN_REPO/tracked.txt" "$AS/hard"; ln -s sub "$MAIN_REPO/lnk"
+for _c in 'echo x > .agents/scratch/n.txt' 'echo x >> .agents/scratch/k' "R=$MAIN_REPO; cat a > \$R/.agents/scratch/d/n.txt" "cp /tmp/a $AS/b 2>/dev/null" 'ls | tee .agents/scratch/ls.txt'; do
+  run_guard 0 "a plain file in .agents/scratch: ${_c##*;}" "$(bj "$_c" "$MAIN_REPO")"
+done
+for _c in 'echo x > .agents/scratch/leaf' 'tee .agents/scratch/leaf' 'cp /tmp/a .agents/scratch/dir' 'echo x > .agents/scratch/dir/f' 'echo x > .agents/scratch/hard' 'cp /tmp/a .agents/scratch/' 'echo x > .agents/scratch/../../tracked.txt' 'echo x > lnk/../.agents/scratch/n' 'echo x > .agents/Scratch/n' 'mv tracked.txt .agents/scratch/x' 'rsync --remove-source-files tracked.txt .agents/scratch/x' 'tee .agents/scratch/n tracked.txt' 'echo x > scratch/n.txt' 'echo x > .history/n' 'echo x > sub/.agents/scratch/n' 'ln -s ../../tracked.txt .agents/scratch/z && echo x > .agents/scratch/z' 'ln tracked.txt .agents/scratch/z; cp /tmp/a .agents/scratch/z'; do
+  run_guard 2 "not a plain scratch file: $_c"     "$(bj "$_c" "$MAIN_REPO")"
+done
+git_q -C "$MAIN_REPO" add -f .agents/scratch/k
+run_guard 2 "nor when something in it is tracked" "$(bj 'echo x > .agents/scratch/n.txt' "$MAIN_REPO")"
+git_q -C "$MAIN_REPO" rm -q --cached .agents/scratch/k
+run_guard 2 "git -C with an escaped space"       "$(bj "git -C $TMP/my\\ repo add f" "$NOGIT")"
+run_guard 2 "git -C with two quoted parts"       "$(bj "A='$TMP'; git -C \"\$A\"/\"my repo\" add f" "$NOGIT")"
+run_guard 2 "git -C with text after the quote"   "$(bj 'git -C "$HOME"/proj add f' "$NOGIT")"
+run_guard 0 "tee to /tmp with stderr discarded"  "$(bj "echo x | tee /tmp/out 2>/dev/null" "$MAIN_REPO")"
+run_guard 2 "redirect into the guards' own repo" "$(bj 'echo x > ~/.agents/.system/hooks/g.sh' "$NOGIT")"
+run_guard 2 "copy into it through .."            "$(bj 'cp /tmp/a ~/.agents/x/../.system/g.sh' "$NOGIT")"
+run_guard 0 "agent state beside it"              "$(bj 'echo x > ~/.agents/.cache/x' "$MAIN_REPO")"
+run_guard 0 "a linked worktree inside it"        "$(bj 'echo x > ~/.agents/.system/.agents/worktrees/w/f' "$MAIN_REPO")"
+
 # --- Extra edge cases (from review) ---
 run_guard 0 "Write in real linked worktree (feat)" "$(wj Write file_path "$WT_LINK/tracked.txt")"
 run_guard 0 "git commit in real linked worktree"   "$(bj "git commit -m x" "$WT_LINK")"

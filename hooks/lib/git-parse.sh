@@ -306,10 +306,12 @@ _gp_nl='
 
 # git_split_chains <cmd> — split a command string on chain operators (`;`, `|`,
 # `||`, `&&`, a background `&`) and real newlines OUTSIDE quotes. A `&` in a
-# redirect (`2>&1`, `&>file`) is not an operator. Quoted remote/shell inner commands must stay whole so
+# redirect (`2>&1`, `<&3`, `&>file`) is not an operator. Quoted remote/shell inner commands must stay whole so
 # their raw-level extractor sees the complete string before recursion.
+# These awks compare ASCII only, and run on bytes: in a UTF-8 locale macOS awk can
+# fail on non-ASCII text ("towc: multibyte conversion failure") and lose a word.
 git_split_chains() {
-  printf '%s\n' "$1" | awk '
+  printf '%s\n' "$1" | LC_ALL=C awk '
     { s = s (NR > 1 ? "\n" : "") $0 }
     END {
       out = ""; sq = 0; dq = 0; esc = 0
@@ -319,7 +321,7 @@ git_split_chains() {
         if (c == "\\" && !sq) { out = out c; esc = 1; continue }
         if (c == sprintf("%c", 39) && !dq) { sq = !sq; out = out c; continue }
         if (c == "\"" && !sq) { dq = !dq; out = out c; continue }
-        if (!sq && !dq && (c == "\n" || c == ";" || (c == "|" && substr(s, i - 1, 1) != ">") || (c == "&" && n == "&") || (c == "&" && n != ">" && substr(s, i - 1, 1) != ">"))) {
+        if (!sq && !dq && (c == "\n" || c == ";" || (c == "|" && substr(s, i - 1, 1) != ">") || (c == "&" && n == "&") || (c == "&" && n != ">" && substr(s, i - 1, 1) !~ /[<>]/))) {
           print out; out = ""
           if ((c == "|" && n == "|") || (c == "&" && n == "&")) i++
           continue
@@ -352,6 +354,7 @@ git_scan_segment() {
   # Restore default IFS so `set -- $1` splits on space/tab/newline. The caller
   # flipped IFS to newline-only to iterate chain segments.
   unset IFS
+  _gs_raw=$1
   # shellcheck disable=SC2086
   set -- $1
 
@@ -377,7 +380,43 @@ git_scan_segment() {
     case "$1" in
       -C)            shift
                      if [ $# -gt 0 ]; then
-                       gp_unwrap "$1"; GIT_C_PATH=$_gp; shift
+                       _gc=$1; shift
+                       # A path with a quoted space arrived as several words. Walk its
+                       # quotes, pulling in words while one is open and closes later,
+                       # and drop each pair: `"$A"/x/"b c"` reads as $A/x/b c. An
+                       # unclosed quote or a backslash keeps the word as it is, so the
+                       # subcommand is never swallowed.
+                       # An escaped space: `my\ repo`. The raw text must show exactly one
+                       # space there; after `a\` and two, the next word is the subcommand.
+                       _ge=$_gc
+                       while [ $# -gt 0 ]; do
+                         case "$_ge" in *\\\\) break ;; *\\) ;; *) break ;; esac
+                         case "$_gs_raw" in *"$_ge $1"*) ;; *) break ;; esac
+                         _ge="$_ge $1"; _gc="${_gc%?} $1"; shift
+                       done
+                       case "$_gc" in
+                         *\\*) gp_unwrap "$_gc"; GIT_C_PATH=$_gp ;;
+                         *)
+                           GIT_C_PATH=''
+                           while :; do
+                             _gl=${_gc%%[\"\']*}
+                             GIT_C_PATH=$GIT_C_PATH$_gl
+                             [ "$_gl" = "$_gc" ] && break
+                             _gc=${_gc#"$_gl"}
+                             _gq=${_gc%"${_gc#?}"}
+                             _gc=${_gc#?}
+                             case "$_gc $*" in
+                               *"$_gq"*) ;;
+                               *) GIT_C_PATH=$GIT_C_PATH$_gq$_gc; break ;;
+                             esac
+                             while :; do
+                               case "$_gc" in *"$_gq"*) break ;; esac
+                               _gc="$_gc $1"; shift
+                             done
+                             GIT_C_PATH=$GIT_C_PATH${_gc%%"$_gq"*}
+                             _gc=${_gc#*"$_gq"}
+                           done ;;
+                       esac
                      fi ;;
       --git-dir=*|--work-tree=*|--namespace=*) shift ;;
       --git-dir|--work-tree|--namespace)      shift; [ $# -gt 0 ] && shift ;;
@@ -411,7 +450,7 @@ _write_extract_redirects() {
   # an arrow in ordinary prose read as a redirection and the guard blocked a
   # write that never existed. A guard that blocks a non-existent write gets
   # switched off, which is strictly worse than no guard.
-  awk '
+  LC_ALL=C awk '
     BEGIN { sq = 0; dq = 0; esc = 0 }
     {
       s = $0
@@ -423,10 +462,12 @@ _write_extract_redirects() {
         if (c == "\"" && !sq) { dq = !dq; continue }
         if (c != ">" || sq || dq) continue
         # `<<` is a heredoc (stripped upstream) and a lone `<` is a READ; neither
-        # yields a write destination.
-        if (i > 1 && substr(s, i - 1, 1) == "<") continue
+        # yields a write destination. `<>` opens for writing, and so does `>&word`
+        # unless the word is a descriptor, which a `)`, `}` or backtick may follow.
+        dup = 0
         if (substr(s, i + 1, 1) == ">") i++
         else if (substr(s, i + 1, 1) == "|") i++
+        else if (substr(s, i + 1, 1) == "&") { i++; dup = 1 }
         j = i + 1
         while (j <= length(s) && substr(s, j, 1) ~ /[ \t]/) j++
         out = ""; osq = 0; odq = 0; oesc = 0
@@ -436,11 +477,11 @@ _write_extract_redirects() {
           if (d == "\\" && !osq) { oesc = 1; continue }
           if (d == sprintf("%c", 39) && !odq) { osq = !osq; continue }
           if (d == "\"" && !osq) { odq = !odq; continue }
-          if (!osq && !odq && d ~ /[ \t|;&]/) break
+          if (!osq && !odq && d ~ /[ \t|;&<>]/) break
           out = out d
         }
-        if (out != "") print out
-        i = j
+        if (out != "" && !(dup && out ~ /^[0-9]*-?([)}`]|$)/)) print out
+        i = j - 1   # the next character may start another redirection
       }
     }
   '
@@ -449,23 +490,46 @@ _write_extract_redirects() {
 # _write_tokenize <segment> — emit one shell-like argv token per line, retaining
 # spaces inside quotes and removing one syntactic quote/backslash layer. This is
 # intentionally expansion-free: command substitutions and variables remain
-# literal and cannot execute inside a guard.
+# literal and cannot execute inside a guard. Redirections are dropped here, operator,
+# descriptor and target, because only here is `">x"` still distinct from `>x`;
+# _write_extract_redirects judges their targets.
 _write_tokenize() {
-  printf '%s\n' "$1" | awk '
+  printf '%s\n' "$1" | LC_ALL=C awk '
     { s = s (NR > 1 ? "\n" : "") $0 }
     END {
-      tok = ""; sq = 0; dq = 0; esc = 0; have = 0
-      for (i = 1; i <= length(s); i++) {
+      tok = ""; sq = 0; dq = 0; esc = 0; have = 0; quoted = 0; bare = 0; n = length(s)
+      for (i = 1; i <= n; i++) {
         c = substr(s, i, 1)
-        if (esc) { tok = tok c; esc = 0; have = 1; continue }
-        if (c == "\\" && !sq) { esc = 1; have = 1; continue }
-        if (c == sprintf("%c", 39) && !dq) { sq = !sq; have = 1; continue }
-        if (c == "\"" && !sq) { dq = !dq; have = 1; continue }
-        if (!sq && !dq && c ~ /[ \t\n]/) {
-          if (have) { print tok; tok = ""; have = 0 }
+        if (esc) { tok = tok c; esc = 0; have = 1; bare = 0; continue }
+        if (c == "\\" && !sq) { esc = 1; have = 1; quoted = 1; continue }
+        if (c == sprintf("%c", 39) && !dq) { sq = !sq; have = 1; quoted = 1; continue }
+        if (c == "\"" && !sq) { dq = !dq; have = 1; quoted = 1; continue }
+        if (!sq && !dq && (c == "<" || c == ">")) {
+          if (!quoted && (tok ~ /^[0-9]+$/ || tok ~ /^[{][A-Za-z_][A-Za-z_0-9]*[}]$/)) tok = ""
+          else if (c == ">" && bare) sub(/&$/, "", tok)
+          if (tok == "" && !quoted) have = 0
+          if (have) print tok
+          tok = ""; have = 0; quoted = 0
+          while (i <= n && substr(s, i, 1) ~ /[<>|&]/) i++
+          while (i <= n && substr(s, i, 1) ~ /[ \t]/) i++
+          osq = 0; odq = 0; oesc = 0
+          for (; i <= n; i++) {
+            d = substr(s, i, 1)
+            if (oesc) { oesc = 0; continue }
+            if (d == "\\" && !osq) { oesc = 1; continue }
+            if (d == sprintf("%c", 39) && !odq) { osq = !osq; continue }
+            if (d == "\"" && !osq) { odq = !odq; continue }
+            if (!osq && !odq && d ~ /[ \t\n<>]/) break
+          }
+          i--
           continue
         }
-        tok = tok c; have = 1
+        if (!sq && !dq && c ~ /[ \t\n]/) {
+          if (have) print tok
+          tok = ""; have = 0; quoted = 0
+          continue
+        }
+        tok = tok c; have = 1; bare = !sq && !dq
       }
       if (have) print tok
     }
