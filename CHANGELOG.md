@@ -80,6 +80,8 @@
 
 ### Fixed
 
+- **Session start waits about a third less for the Linear brief.** The project lookup, the main request and the lane count run together instead of one after the other. The brief is unchanged.
+
 - **Session start waits about a third less for the in-flight list.** `inject-repo-inflight` accepts the session roster the daemon stores every minute or two (agents-cli 1.23.76), and its two project lookups run together. A listed agent may have stopped up to two minutes ago; PRs are read live.
 
 - **main-branch-guard takes about half the time on ordinary commands.** It reads the payload's fields with one `jq` instead of three, and skips the `sed` and `awk` passes when the text shows they have nothing to find. `ls` starts 2 programs instead of 9. Answers are unchanged.
