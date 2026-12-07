@@ -303,17 +303,16 @@ Create a worktree off the freshly-fetched default branch, then work there:
 then edit under \$REPO/.agents/worktrees/<slug>/, commit there, push, and open a PR."
 }
 
-# guard_own_dir <existing dir> — true for the directories the installed guards run from:
-# the hook shims and this guard's compiled half. They are in no checkout, but a write
-# there switches a guard off. Compared by inode, so a symlink or another case is the same.
+# guard_own_dir <existing dir> — true for the directory the installed guards run from,
+# the hook shims. It is in no checkout, but a write there switches a guard off. Compared by inode, so a symlink or another case is the same.
 _MBG_AGENTS=${AGENTS_REAL_HOME:-${HOME:-}}/.agents/.cache
 guard_own_dir() {
-  [ "$1" -ef "$_MBG_AGENTS/shims/hooks" ] || [ "$1" -ef "$_MBG_AGENTS/state/hooks/main-branch-guard" ]
+  [ "$1" -ef "$_MBG_AGENTS/shims/hooks" ]
 }
 set_own_deny() {   # $1 = what is blocked
   deny_reason="Blocked: $1 is one of the installed guards' own files.
 
-agents-cli writes them (\`agents sync\`, or the guard's own build). Change a hook in its
+agents-cli writes them (\`agents sync\`). Change a hook in its
 source repo through a linked worktree and a PR instead."
 }
 

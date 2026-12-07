@@ -363,8 +363,8 @@ run_guard 2 "nor are both"                        "$(bj "(cd $MAIN_REPO && git l
 run_guard 2 "and outside may be the primary"      "$(bj "(cd $NOGIT && ls) > out.txt" "$MAIN_REPO")"
 run_guard 2 "inside the subshell the cd holds"    "$(bj "(cd $MAIN_REPO; ls; echo x > f)" "$NOGIT")"
 run_guard 2 "nested subshells keep it"            "$(bj "( (cd $MAIN_REPO; ls); cd $MAIN_REPO; echo x > f)" "$NOGIT")"
-OWN="$HOME/.agents/.cache"; mkdir -p "$OWN/shims/hooks" "$OWN/state/hooks/main-branch-guard" "$OWN/state/hooks/other"; ln -s "$OWN/shims/hooks" "$NOGIT/shims"
-for _c in 'echo x > ~/.agents/.cache/shims/hooks/rm-guard.sh' 'cp /tmp/a $HOME/.agents/.cache/state/hooks/main-branch-guard/allow' "tee $OWN/shims/hooks/x" 'mv /tmp/a shims/x' 'cp /tmp/a shims' 'cp /tmp/a ~/.agents/.cache/shims/hooks/' 'cd ~/.agents/.cache/shims/hooks && echo x > f' 'echo x > ~/.agents/.cache/state/../shims/hooks/x'; do
+OWN="$HOME/.agents/.cache"; mkdir -p "$OWN/shims/hooks" "$OWN/state/hooks/other"; ln -s "$OWN/shims/hooks" "$NOGIT/shims"
+for _c in 'echo x > ~/.agents/.cache/shims/hooks/rm-guard.sh' 'cp /tmp/a $HOME/.agents/.cache/shims/hooks/git-guard.sh' "tee $OWN/shims/hooks/x" 'mv /tmp/a shims/x' 'cp /tmp/a shims' 'cp /tmp/a ~/.agents/.cache/shims/hooks/' 'cd ~/.agents/.cache/shims/hooks && echo x > f' 'echo x > ~/.agents/.cache/state/../shims/hooks/x'; do
   run_guard 2 "the guards' own files: $_c"        "$(bj "$_c" "$NOGIT")"
 done
 run_guard 2 "nor through the file tools"          "$(wj Write file_path "$OWN/shims/hooks/rm-guard.sh")"

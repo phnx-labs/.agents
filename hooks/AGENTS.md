@@ -96,17 +96,6 @@ the rule text. When you change a subrule guard, edit that subrule dir only.
 The one exception is `main-branch-guard`: `../agents.yaml` registers it through the
 `pre-tool-use/main-branch-guard.sh` wrapper, so its subrule `hooks.yaml` must not list it.
 
-`main-branch-guard.c`, beside the shell guard, answers only "certainly allowed" (exit 0) and
-defers everything else. It is in **shadow**: `main-branch-guard-shadow.sh` answers with the shell
-guard, then runs the binary in the background and logs the pair to
-`~/.agents/.cache/state/hooks/main-branch-guard/` (`wrong-allow.*` holds payloads the binary
-allowed and the shell denied). Change the shell guard or `hooks/lib/git-parse.sh` and you change
-the C in the same PR, then run `main-branch-guard-diff.py <binary> --count 20000` (no wrong allow)
-and `main-branch-guard-mutants.py` (every planted bug still caught).
-The guard refuses agent writes to the binary and to the hook shims (`guard_own_dir`). Before the
-binary may decide anything, its runner must also fail closed, as the shell guard does, when no
-JSON parser or shared lib is present.
-
 ## Execution order is NOT guaranteed — never depend on it
 
 The `NN-` prefix is **cosmetic**. Registration order is YAML declaration order in

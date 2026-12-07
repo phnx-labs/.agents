@@ -11,8 +11,6 @@ for _guard in \
   "$_REAL_HOME/.agents/.system/rules/subrules/truly-agentic-git-workflow/main-branch-guard.sh"
 do
   if [ -f "$_guard" ]; then
-    _shadow=${_guard%.sh}-shadow.sh
-    if [ -f "$_shadow" ]; then exec sh "$_shadow" "$_guard"; fi
     exec sh "$_guard"
   fi
 done
