@@ -95,6 +95,34 @@ check_deny "bundle-key get" \
 check_deny "bundle-key get in a capture" \
   'TOKEN="$(agents secrets get npmjs.com NPM_TOKEN)"' \
   "secrets.get-bundle-key"
+# The capture reader removes quoted text, which joins the word; the line skip must not
+# drop it. The first line carries the word the payload fast path looks for.
+check_deny "a word joined by removing quoted text" \
+  "echo secrets
+TOKEN=\$(sec'x'rets get npmjs.com NPM_TOKEN)" \
+  "secrets.get-bundle-key"
+check_deny "a quoted command word in a capture" \
+  "TOKEN=\$(ag 'secrets' get npmjs.com NPM_TOKEN)" \
+  "secrets.get-bundle-key"
+check_deny "a capture as the bundle name" \
+  'agents secrets get $(cat name) NPM_TOKEN' \
+  "secrets.get-bundle-key"
+# A `)` can end the arguments only in a segment that holds a real capture.
+check_deny "a name ending in ) with a capture after it" \
+  'agents secrets get "b)" NPM_TOKEN $()' \
+  "secrets.get-bundle-key"
+check_deny "a flag value ending in ) with a quoted opener after it" \
+  "agents secrets get -x b) NPM_TOKEN '\$('" \
+  "secrets.get-bundle-key"
+check_deny "a quoted opener before the command" \
+  "A='\$(' agents secrets get \"b)\" NPM_TOKEN" \
+  "secrets.get-bundle-key"
+check_deny "a blank capture after it" \
+  'agents secrets get "b)" NPM_TOKEN $( )' \
+  "secrets.get-bundle-key"
+check_deny "an outer call around a capture" \
+  'agents secrets get npmjs.com "$(echo secrets NPM_TOKEN)"' \
+  "secrets.get-bundle-key"
 check_deny "view reveal plaintext escape" \
   "agents secrets view r2.backups --reveal --plaintext" \
   "secrets.view-reveal-plaintext"
@@ -153,6 +181,16 @@ check_deny "timeout inside eval" \
   "secrets.export-plaintext"
 
 # --- allows: transfer modes, injection, human/metadata surfaces -------------
+check_allow "words after a capture are not its arguments" \
+  'ITEM=$(agents secrets get item) npm run build'
+check_allow "two captures in one command" \
+  'echo "$(agents secrets get item)" "$(agents secrets get other)"'
+check_allow "nor is a comment" \
+  'ITEM="$(ag secrets get item)" # from the secrets store'
+check_allow "injection around a capture" \
+  'agents secrets exec npmjs.com -- sh -c "$(cat run.sh)"'
+check_allow "a captured listing" \
+  'N=$(agents secrets list | wc -l) sh report.sh'
 check_allow "export push to device" \
   "agents secrets export apple.com --device mac-mini --remote-backend file"
 check_allow "export to encrypted file" \
