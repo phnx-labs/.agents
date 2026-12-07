@@ -10,6 +10,9 @@ Code, Codex and Antigravity all have /goal and all run this hook.
 At most one auto-goal per session: a prompt that is not a task leaves the session open
 for the next one, and a goal started here or typed by the owner closes it. Skipped:
 slash commands, headless Claude runs, the classifier's own call, and short prompts.
+A headless Codex or Antigravity run has no terminal for `agents send` to type into, so
+it costs one Haiku call and records `failed`. A failed send releases the claim. The
+goal text is model output, so only printable characters on one line are typed.
 
 State (hooks/AGENTS.md "Hook-owned session state"):
   claim:  ~/.agents/.cache/state/hooks/system.auto-goal/<sha of session id>
@@ -40,6 +43,7 @@ MIN_PROMPT_CHARS = 25
 MAX_PROMPT_CHARS = 4000
 MAX_CONDITION_CHARS = 240
 CLAIM_RETENTION_S = 30 * 86400
+GOAL_CONTROLS = ("clear", "off", "pause", "resume", "edit")
 
 RUBRIC = """You decide whether a message a developer typed to a coding agent should get a goal.
 
@@ -96,6 +100,12 @@ def record(session_id: str, fields: dict) -> None:
     session_record.merge_turn(session_id, {"autoGoal": dict(fields, at=int(time.time() * 1000))})
 
 
+def typeable(text: str) -> str:
+    """Model text made safe to type into a terminal: printable characters, one line, capped."""
+    printable = "".join(c if c.isprintable() else " " for c in text)
+    return " ".join(printable.split())[:MAX_CONDITION_CHARS]
+
+
 def classify(prompt: str, cwd: str) -> tuple[str, str]:
     """("goal", condition), ("no", "") or ("error", detail)."""
     import model_call
@@ -109,7 +119,7 @@ def classify(prompt: str, cwd: str) -> tuple[str, str]:
     if reply["outcome"] != "ok":
         return "error", reply["outcome"] + (":" + reply["detail"] if reply["detail"] else "")
     obj = model_call.first_json_object(reply["text"]) or {}
-    condition = " ".join(str(obj.get("condition") or "").split())[:MAX_CONDITION_CHARS]
+    condition = typeable(str(obj.get("condition") or ""))
     if obj.get("goal") is True and len(condition.split()) >= 4:
         return "goal", condition
     return "no", ""
@@ -138,6 +148,8 @@ def child(session_id: str, prompt: str, cwd: str) -> None:
     if not claim(session_id, "auto"):
         return
     sent, how = send_goal(session_id, detail)
+    if not sent:
+        marker(session_id).unlink(missing_ok=True)
     record(session_id, {"state": "started" if sent else "failed", "condition": detail, "detail": how})
 
 
@@ -170,7 +182,8 @@ def main() -> int:
     if not session_id or not prompt:
         return 0
     if prompt.startswith("/"):
-        if prompt.split(maxsplit=1)[0] == "/goal" and len(prompt.split(maxsplit=1)) > 1:
+        words = prompt.split()
+        if words[0] == "/goal" and len(words) > 1 and words[1].lower() not in GOAL_CONTROLS:
             claim(session_id, "owner")
         return 0
     if len(prompt) < MIN_PROMPT_CHARS or marker(session_id).exists():

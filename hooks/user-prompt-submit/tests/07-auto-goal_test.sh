@@ -64,7 +64,23 @@ sleep 1
 [[ -z "$(turn "$h" s3)" ]] && ok "short, headless and child prompts start nothing" || bad "skip path ran: $(turn "$h" s3)"
 rm -rf "$h"
 
-# 4. Bad input never fails the prompt.
+# 4. The goal text is model output typed into a terminal: control characters never survive.
+out=$(python3 - "$HOOK" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("ag", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+print(repr(m.typeable("tests pass\x1b[2J and\nthe PR\x07 is\tmerged\x7f")))
+PY
+)
+[[ "$out" == "'tests pass [2J and the PR is merged'" ]] && ok "control characters and newlines are stripped" || bad "condition not sanitized: $out"
+
+# 5. /goal clear and /goal pause are not the owner setting a goal.
+h="$(mktemp -d)"; stage "$h"
+run "$h" '{"session_id":"s5","prompt":"/goal clear"}' >/dev/null
+run "$h" '{"session_id":"s5","prompt":"/goal pause"}' >/dev/null
+[[ "$(markers "$h")" == 0 ]] && ok "/goal clear and /goal pause mark nothing" || bad "/goal clear marked the session"
+rm -rf "$h"
+
+# 6. Bad input never fails the prompt.
 h="$(mktemp -d)"; stage "$h"
 out=$(run "$h" 'not json'; echo "exit=$?")
 [[ "$out" == "exit=0" ]] && ok "malformed input exits 0 silently" || bad "malformed input: $out"
