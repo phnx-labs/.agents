@@ -17,6 +17,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 export GIT_CONFIG_NOSYSTEM=1
 export HOME="$TMP/home"; mkdir -p "$HOME"   # isolate from user gitconfig
+unset AGENTS_REAL_HOME
 
 git_q() { git -c user.email=t@t.dev -c user.name=t -c init.defaultBranch=main "$@" >/dev/null 2>&1; }
 
@@ -362,6 +363,15 @@ run_guard 2 "nor are both"                        "$(bj "(cd $MAIN_REPO && git l
 run_guard 2 "and outside may be the primary"      "$(bj "(cd $NOGIT && ls) > out.txt" "$MAIN_REPO")"
 run_guard 2 "inside the subshell the cd holds"    "$(bj "(cd $MAIN_REPO; ls; echo x > f)" "$NOGIT")"
 run_guard 2 "nested subshells keep it"            "$(bj "( (cd $MAIN_REPO; ls); cd $MAIN_REPO; echo x > f)" "$NOGIT")"
+OWN="$HOME/.agents/.cache"; mkdir -p "$OWN/shims/hooks" "$OWN/state/hooks/main-branch-guard" "$OWN/state/hooks/other"; ln -s "$OWN/shims/hooks" "$NOGIT/shims"
+for _c in 'echo x > ~/.agents/.cache/shims/hooks/rm-guard.sh' 'cp /tmp/a $HOME/.agents/.cache/state/hooks/main-branch-guard/allow' "tee $OWN/shims/hooks/x" 'mv /tmp/a shims/x' 'cp /tmp/a shims' 'cp /tmp/a ~/.agents/.cache/shims/hooks/' 'cd ~/.agents/.cache/shims/hooks && echo x > f' 'echo x > ~/.agents/.cache/state/../shims/hooks/x'; do
+  run_guard 2 "the guards' own files: $_c"        "$(bj "$_c" "$NOGIT")"
+done
+run_guard 2 "nor through the file tools"          "$(wj Write file_path "$OWN/shims/hooks/rm-guard.sh")"
+run_guard 2 "nor through a symlink"               "$(wj Edit file_path "$NOGIT/shims/x")"
+for _c in 'echo x > ~/.agents/.cache/state/hooks/other/x' 'cat ~/.agents/.cache/shims/hooks/rm-guard.sh > /tmp/x' 'echo x > ~/.agents/.cache/n'; do
+  run_guard 0 "other agent state: $_c"            "$(bj "$_c" "$NOGIT")"
+done
 AS="$MAIN_REPO/.agents/scratch"; mkdir -p "$AS/d" "$MAIN_REPO/sub/scratch"; echo k > "$AS/k"; echo a > "$TMP/a"
 ln -s ../../tracked.txt "$AS/leaf"; ln -s ../../sub "$AS/dir"; ln "$MAIN_REPO/tracked.txt" "$AS/hard"; ln -s sub "$MAIN_REPO/lnk"
 for _c in 'echo x > .agents/scratch/n.txt' 'echo x >> .agents/scratch/k' "R=$MAIN_REPO; cat a > \$R/.agents/scratch/d/n.txt" "cp /tmp/a $AS/b 2>/dev/null" 'ls | tee .agents/scratch/ls.txt'; do

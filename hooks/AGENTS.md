@@ -103,8 +103,8 @@ guard, then runs the binary in the background and logs the pair to
 allowed and the shell denied). Change the shell guard or `hooks/lib/git-parse.sh` and you change
 the C in the same PR, then run `main-branch-guard-diff.py <binary> --count 20000` (no wrong allow)
 and `main-branch-guard-mutants.py` (every planted bug still caught).
-Before the binary may decide anything, it must live where the guard stops agents writing (the
-state directory is not such a place), and it must fail closed, as the shell guard does, when no
+The guard refuses agent writes to the binary and to the hook shims (`guard_own_dir`). Before the
+binary may decide anything, its runner must also fail closed, as the shell guard does, when no
 JSON parser or shared lib is present.
 
 ## Execution order is NOT guaranteed — never depend on it
