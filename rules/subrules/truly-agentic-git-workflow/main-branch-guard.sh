@@ -436,11 +436,10 @@ remote_primary_tree() {
 # write_scan_segment. The scanner stays policy-free; this callback resolves the
 # destination's own repo and blocks only primary checkouts.
 _mbg_lexical_path() {
-  printf '%s\n' "$1" | awk '
+  printf '%s\n' "$1" | LC_ALL=C awk '
     {
       p = $0; prefix = ""
       if (substr(p, 1, 2) == "~/") { prefix = "~/"; p = substr(p, 3) }
-      else if (substr(p, 1, 6) == "$HOME/") { prefix = "$HOME/"; p = substr(p, 7) }
       else if (substr(p, 1, 1) == "/") { prefix = "/"; p = substr(p, 2) }
       n = split(p, a, "/"); depth = 0
       for (i = 1; i <= n; i++) {
@@ -453,6 +452,26 @@ _mbg_lexical_path() {
       print out
     }
   '
+}
+
+# _mbg_scratch_write — true when the destination in _wd_* is a plain file, new or
+# existing, in this checkout's gitignored .agents/scratch, where agents are told to
+# write. Only that directory, and only when the path as written is the real one: no
+# `..`, symlink, hard link or directory destination, and nothing tracked under it,
+# since each of those can lead the write to a tracked file. Not mv or rsync, which
+# can take the source out of the checkout.
+_mbg_scratch_write() {
+  case "$_wd_kind" in redirect|tee|cp) ;; *) return 1 ;; esac
+  case "$_wd_written/" in */../*) return 1 ;; esac
+  case "$cmd" in *ln[[:space:]]*) return 1 ;; esac   # may link there before it writes
+  _sw=$(CDPATH= cd "$_wd_dir" 2>/dev/null && pwd -P) || return 1
+  case "$_sw/" in "$_top/.agents/scratch/"*) ;; *) return 1 ;; esac
+  if [ -e "$_wd_path" ] || [ -L "$_wd_path" ]; then
+    [ -n "$(find "$_wd_path" -prune -type f -links 1 2>/dev/null)" ] || return 1
+  fi
+  git -C "$_top" check-ignore -q -- "$_sw/${_wd_path##*/}" 2>/dev/null || return 1
+  _sw=$(git -C "$_top" ls-files -- .agents/scratch 2>/dev/null) || return 1
+  [ -z "$_sw" ]
 }
 
 write_on_destination() {
@@ -485,7 +504,6 @@ write_on_destination() {
   # false statement, not a conservative one, so an unresolvable variable is
   # allowed while every resolvable one is still followed and judged.
   case "$_wd_path" in
-    '$HOME/'*|'${HOME}/'*) ;;
     '$'*|'${'*)
       if _wdx=$(_mbg_expand_leading_var "$_wd_path"); then
         _wd_path=$_wdx
@@ -494,9 +512,11 @@ write_on_destination() {
       fi ;;
   esac
   case "$_wd_path" in
-    /*|[A-Za-z]:/*|'~/'*|'$HOME/'*) ;;
+    '~') _wd_path='~/' ;;
+    /*|[A-Za-z]:/*|'~/'*) ;;
     *) _wd_path=${WRITE_DEST_CWD:-${cwd:-.}}/$_wd_path ;;
   esac
+  _wd_written=$_wd_path
   _wd_path=$(_mbg_lexical_path "$_wd_path")
   # This check MUST precede repo discovery: linked worktrees live below the
   # protected repo root. Lexical normalization runs first so `worktrees/x/../..`
@@ -504,8 +524,10 @@ write_on_destination() {
   case "$_wd_path" in */.agents/worktrees/*) return 0 ;; esac
   # Explicit always-safe destinations; avoid a remote round-trip for the
   # documented artifact readback pattern and agent-owned state.
+  # ~/.agents/.system is the checkout these guards run from, not agent state.
   case "$_wd_path" in
-    '~/.agents'|'~/.agents/'*|'$HOME/.agents'|'$HOME/.agents/'*) return 0 ;;
+    '~/.agents/.system'|'~/.agents/.system/'*) ;;
+    '~/.agents'|'~/.agents/'*) return 0 ;;
   esac
   # /tmp (and macOS /private/tmp) is the scratchpad. Remote /tmp stays
   # always-safe: `scp … host:/tmp/` is the documented artifact-readback
@@ -569,14 +591,21 @@ fleet reachability and retry."
   done
   [ -d "$_wd_dir" ] || return 0
   if in_primary_tree "$_wd_dir"; then
+    if _mbg_scratch_write; then return 0; fi
     set_deny_reason "$_wd_kind destination '$_wd_path'"
     return 1
   fi
   return 0
 }
 
+# HOME reads as `~` unless the command assigns it, so a path under it is still
+# resolved on the host it belongs to.
 _mbg_var_get() { # $1=name -> prints value; rc 1 when unknown or tombstoned
-  [ -n "$_MBG_VARS" ] || return 1
+  case "$_MBG_VARS" in
+    *"
+$1="*) ;;
+    *) [ "$1" = HOME ] || return 1; printf '~'; return 0 ;;
+  esac
   _vg=$(printf '%s\n' "$_MBG_VARS" | awk -v n="$1" '
     index($0, n "=") == 1 { v = substr($0, length(n) + 2); found = 1 }
     END { if (found) printf "%s", v }')
@@ -618,7 +647,7 @@ _mbg_expand_leading_var() {
 # `NAME=value` assignment. rc 0 when the segment WAS an assignment (recorded
 # or tombstoned — either way it is not a command to check); rc 1 otherwise.
 _mbg_note_assignment() {
-  _seg_a=$1
+  _seg_a=${1#export }
   case "$_seg_a" in
     [A-Za-z_]*=*) ;;
     *) return 1 ;;
@@ -675,7 +704,7 @@ _mbg_note_assignment() {
 # an unterminated heredoc keeps its lines (fail toward the old behavior), and
 # here-strings (`<<<`) are neutralized before scanning.
 _mbg_strip_heredoc_bodies() {
-  awk '
+  LC_ALL=C awk '
     BEGIN { tag = ""; nbuf = 0; q = sprintf("%c", 39); dq = "\"" }
     function flushbuf(  i) { for (i = 1; i <= nbuf; i++) print buf[i]; nbuf = 0 }
     {
@@ -922,6 +951,7 @@ git_on_command() {
         _c_unres=1
       fi ;;
   esac
+  case "$cpath" in '~'|'~/'*) cpath="${HOME}${cpath#\~}" ;; esac
 
   case "$_sub" in
     commit|add|stage)
@@ -1003,12 +1033,8 @@ _mbg_cd_dir() {
     \'*\') _cdt=${_cdt#\'}; _cdt=${_cdt%\'} ;;
     *[[:space:]]*|''|-|-*) return 1 ;;
   esac
-  case "$_cdt" in
-    '~'|'~/'*) _cdt="${HOME}${_cdt#\~}" ;;
-    '$HOME'|'$HOME/'*) _cdt="${HOME}${_cdt#\$HOME}" ;;
-    '${HOME}'|'${HOME}/'*) _cdt="${HOME}${_cdt#\$\{HOME\}}" ;;
-    '$'*) _cdt=$(_mbg_expand_leading_var "$_cdt") || return 1 ;;
-  esac
+  case "$_cdt" in '$'*) _cdt=$(_mbg_expand_leading_var "$_cdt") || return 1 ;; esac
+  case "$_cdt" in '~'|'~/'*) _cdt="${HOME}${_cdt#\~}" ;; esac
   case "$_cdt" in *'$'*|*'`'*) return 1 ;; esac
   case "$_cdt" in
     /*|[A-Za-z]:/*) ;;

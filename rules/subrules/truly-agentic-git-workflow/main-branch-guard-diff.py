@@ -24,7 +24,7 @@ def fixture():
     def git(*a):
         subprocess.run(["git", *a], check=True, env=env, capture_output=True)
 
-    for repo in (f"{root}/repo", f"{root}/home/proj", f"{root}/plain/clone"):
+    for repo in (f"{root}/repo", f"{root}/home/proj", f"{root}/plain/clone", f"{root}/plain/my repo", f"{root}/home/.agents/.system"):
         os.makedirs(f"{repo}/src/deep")
         git("init", "-q", "-b", "main", repo)
         open(f"{repo}/src/a.txt", "w").write("a\n")
@@ -47,7 +47,7 @@ def fixture():
 def generator(root, rnd):
     R, WT, EXT, PL, HP = f"{root}/repo", f"{root}/repo/.agents/worktrees/wt", f"{root}/ext", f"{root}/plain", "~/proj"
     c = rnd.choice
-    dirs = [R, WT, EXT, PL, HP, "~", "$HOME/proj", "${HOME}/proj", "~/.agents", ".", "..", "src", "../repo", "../plain", "clone", "link",
+    dirs = [R, WT, EXT, PL, HP, "~", "$HOME/proj", "${HOME}/proj", "~/.agents", "~/.agents/.system", f"{PL}/my repo", ".", "..", "src", "../repo", "../plain", "clone", "link",
             f"{R}/src", f"{WT}/../../..", f"{PL}/link", f"{PL}/clone", f"{R}/extlink", f"{PL}/sub dir", "$D", "${D}", "$UNSET", "$(pwd)", "-", "/tmp", "nope", "re*"]
     files = ["f", "src/a.txt", "/dev/null", "&1", "/dev/stderr", "~/.agents/x/f", "a b", "$D/f", "${D}/f", "$UNSET/f", "$(mktemp)", "*.txt", "\\f", "é.txt", "(x)"]
 
@@ -100,6 +100,7 @@ def generator(root, rnd):
         cd = c(["cd ", "cd ", "cd  ", "cd\t", "cd -P ", "cd -- "])
         act = c(["git add f", "git commit -m x", "git stage f", "git -C src add f", "git -C . commit -m x", "git -C .. add f", "echo x > f", "echo x >> src/f", "tee f", "cp a f", "mv a src/", "cp a ../f"])
         tgt = c([f"git -C {d} add f", f"echo x > {d}/f", f"tee {d}/f", f"cp a {d}/f", f"mv a {d}", f"cat a >| {d}/f", f"echo x 2>{d}/f"])
+        tgt += c(["", "", "", " 2>/dev/null", " > /tmp/log 2>&1", " < /dev/null", " 2> /dev/null", " >&2", " &>/tmp/log", ">/tmp/log", ' ">x"', " '>' f", " \\>x", " >&f", " 10>/tmp/log", " 2>&1>/tmp/log", f" >/tmp/log>{R}/g", f" 2>&1>{R}/g", " <&-", f" <&- {R}/g"])
         mid = c(["", "", "", f"echo hi{op}", f"ls{op}", f"git status{op}", f"cd ..{op}", f"cd src{op}", f"cd -{op}", f"cd /tmp{op}", "X=1" + op])
         tag = c(["EOF", "'EOF'", '"EOF"', "-EOF"])
         return c([
@@ -152,6 +153,15 @@ def must_defer(root):
         bash('echo "x <<EOF"\ngit add f\nEOF', R), bash("cat <<EOF\ngit add f\nNOPE", R), bash("cat <<<EOF\ngit add f\nEOF", R),
         bash(f"D={R}; git -C $D add f"), bash(f"D={R}; echo x > $D/f"), bash("sh -c 'git add f'", R), bash(f'bash -c "echo x > {R}/f"'),
         bash(f"git -C {PL}/link add f"), bash(f"git -C {PL}/srclink add f"), bash("echo x > srclink/f"), bash(f"echo x > {R}/.agents/worktrees/wt/../../../f"), bash("true | git add f", R), bash("false || git add f", R),
+        bash("git -C ~/proj add f"), bash('git -C "$HOME/proj" add f'), bash("git -C ${HOME}/proj add f"), bash("git -C '~/proj' commit -m x"), bash(f'git -C "{PL}/my repo" add f'), bash(f"git -C '{PL}/my repo' commit -m x"),
+        bash(f"cp a {R}/f 2>/dev/null"), bash(f"mv a {R}/f > /tmp/log 2>&1"), bash(f"cp a {R}/f > /tmp/log"), bash(f"cp a {R}/f < /dev/null"), bash("echo x > ~/.agents/.system/hooks/g"), bash("cp a ~/.agents/.system/g"), bash("tee ~/.agents/x/../.system/g"),
+        *[bash(x, R) for x in ('tee ">x"', "tee '>x'", 'tee ">" f', 'tee "2>f"', 'cp /tmp/a ">x"', 'cp /tmp/a ">" f', 'cp /tmp/a "<x"', 'cp /tmp/a "&>q"', "cp /tmp/a \\>x", 'mv /tmp/a ">y"', "tee >&f", "echo x >& f", "echo x <>f", "> /tmp/log cp /tmp/a f", "cp /tmp/a f>/tmp/log", "cp /tmp/a f 10>/tmp/log", "cp /tmp/a f {fd}>/tmp/log", "cp /tmp/a f &>/tmp/log", "cp /tmp/a é 2>/dev/null")],
+        *[bash(x.replace("P", R)) for x in ("echo x 2>&1>P/f", "echo x >&2>P/f", "tee 2>>2>> P/f", "cp /tmp/a 2>>2>> P/f", "echo x >/tmp/a>P/f", "cat >/tmp/a</dev/null>P/f", "echo x &>/tmp/a>P/f", "cp /tmp/a <&- P/f", "cp /tmp/a 3<&0 P/f")],
+        *[bash(x.replace("P", f"{root}/home/proj"), f"{root}/home/proj") for x in ("HOME=P; echo x > $HOME/f", "export HOME=P; cp a $HOME/f", "export D=P; echo x > $D/f")],
+        *[bash(x) for x in ("D=$HOME/proj; echo x > $D/f", "D=~/proj; git -C $D add f", "D=${HOME}; cp a $D/proj/f", "D=$HOME/proj; cd $D && git add f", f"HOME={R}; echo x > $HOME/f", f"export D={R}; tee $D/f")],
+        *[bash(x) for x in ("echo x > $HOME/proj/f", 'cp a "${HOME}/proj"', 'tee $HOME"/proj"/f', "mv b ${HOME}/proj/f", "echo x > $HOME/.agents/.system/f")], bash(f"git -C {PL}/my\\ repo add f"), bash(f"cp a {PL}/my\\ repo&>/dev/null"), bash(f'cp a "{PL}/my repo"&>/dev/null'),
+        bash(f'A={PL}; git -C "$A"/"my repo" add f'), bash(f"git -C {PL}/'my repo' add f"),
+        bash('git -C "$HOME"/proj add f'), bash(f"git -C '{PL}'/clone add f"), bash(f'git -C "{PL}/my repo"/src add f'), bash(f'D={R}; git -C "$D"/src add f'),
         bash("[=g]it add f", G), bash("cp a * /tmp/ok", G), bash("cd ?ink; git add f"), bash("cd ?ink && git add f"),
     ]
 

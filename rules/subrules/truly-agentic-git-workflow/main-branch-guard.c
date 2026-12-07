@@ -265,6 +265,7 @@ static char *dest_cwd;        /* WRITE_DEST_CWD; NULL when a cd made it unknowab
 static int cd_seen, cd_primary;
 
 static int assigned(const char *name, size_t n) {
+  if (n == 4 && !memcmp(name, "HOME", 4)) return 1; /* _mbg_var_get always knows it */
   for (size_t i = 0; i < vars.n; i++)
     if (strlen(vars.v[i]) == n && !memcmp(vars.v[i], name, n)) return 1;
   return 0;
@@ -315,7 +316,8 @@ static void write_to(const char *p) {
   }
   p = lexical(p);
   if (strstr(p, "/.agents/worktrees/")) return;
-  if (!strcmp(p, "~/.agents") || starts(p, "~/.agents/")) return;
+  int system_repo = !strcmp(p, "~/.agents/.system") || starts(p, "~/.agents/.system/");
+  if (!system_repo && (!strcmp(p, "~/.agents") || starts(p, "~/.agents/"))) return;
   if (!strcmp(p, "/dev/null") || !strcmp(p, "/dev/stdout") || !strcmp(p, "/dev/stderr") || !strcmp(p, "/dev/tty") || starts(p, "/dev/fd/")) return;
   if (p[0] == '~') p = join(home, "/", p + 2);
   if (maybe_primary(existing_dir(p, 1))) defer("write-primary");
@@ -390,7 +392,7 @@ static List split_chains(const char *s) {
     else if (c == '\\' && !sq) esc = 1;
     else if (c == '\'' && !dq) sq = !sq;
     else if (c == '"' && !sq) dq = !dq;
-    else if (plain && (c == ';' || (c == '|' && pv != '>') || (c == '&' && (nx == '&' || (nx != '>' && pv != '>'))))) {
+    else if (plain && (c == ';' || (c == '|' && pv != '>') || (c == '&' && (nx == '&' || (nx != '>' && pv != '>' && pv != '<'))))) {
       cut = 1;
       if ((c == '|' && nx == '|') || (c == '&' && nx == '&')) i++;
     }
@@ -407,6 +409,7 @@ static List split_chains(const char *s) {
 /* _mbg_note_assignment: 1 when the whole segment is a plain NAME=value */
 static int note_assignment(const char *s) {
   size_t n = 0;
+  if (starts(s, "export ")) s += 7;
   if (!alpha_(s[0])) return 0;
   while (word_(s[n])) n++;
   if (s[n] != '=') return 0;
@@ -430,8 +433,6 @@ static void note_cd(const char *arg) {
   if (wrapped(a, '"') || wrapped(a, '\'')) { a++; a[strlen(a) - 1] = 0; }
   else if (!*a || *a == '-' || strpbrk(a, " \t")) return;
   if (a[0] == '~' && (!a[1] || a[1] == '/')) a = join(home, a + 1, "");
-  else if (starts(a, "$HOME") && (!a[5] || a[5] == '/')) a = join(home, a + 5, "");
-  else if (starts(a, "${HOME}") && (!a[7] || a[7] == '/')) a = join(home, a + 7, "");
   else if (a[0] == '$' && resolvable(a)) { cd_primary = 1; return; }
   if (strpbrk(a, "$`")) return;
   if (a[0] != '/') a = join(cwd, "/", a);
@@ -461,8 +462,9 @@ static void scan_redirects(const char *s) {
     if (c == '\\' && !sq) { esc = 1; continue; }
     if (c == '\'' && !dq) { sq = !sq; continue; }
     if (c == '"' && !sq) { dq = !dq; continue; }
-    if (c != '>' || sq || dq || (i && s[i - 1] == '<')) continue;
-    if (s[i + 1] == '>' || s[i + 1] == '|') i++;
+    if (c != '>' || sq || dq) continue;
+    int dup = s[i + 1] == '&';
+    if (s[i + 1] == '>' || s[i + 1] == '|' || dup) i++;
     size_t j = i + 1, k = 0;
     while (j < n && (s[j] == ' ' || s[j] == '\t')) j++;
     char *out = xalloc(n + 1);
@@ -473,33 +475,57 @@ static void scan_redirects(const char *s) {
       if (d == '\\' && !q1) { e2 = 1; continue; }
       if (d == '\'' && !q2) { q1 = !q1; continue; }
       if (d == '"' && !q1) { q2 = !q2; continue; }
-      if (!q1 && !q2 && strchr(" \t|;&", d)) break;
+      if (!q1 && !q2 && strchr(" \t|;&<>", d)) break;
       out[k++] = d;
     }
     out[k] = 0;
-    if (k) write_to(out);
-    i = j;
+    size_t fd = strspn(out, "0123456789");
+    if (out[fd] == '-') fd++;
+    if (k && !(dup && (!out[fd] || strchr(")}`", out[fd])))) write_to(out);
+    i = j - 1;
   }
 }
 
-/* _write_tokenize; the caller's word split drops empty tokens */
+/* _write_tokenize, which drops redirections; the caller's word split drops empty tokens */
 static List tokenize(const char *s) {
   List t = {0};
   size_t n = strlen(s), k = 0;
   char *tok = xalloc(n + 1);
-  int sq = 0, dq = 0, esc = 0;
+  int sq = 0, dq = 0, esc = 0, quoted = 0, bare = 0;
   for (size_t i = 0; i <= n; i++) {
     char c = s[i];
-    if (!c || (!esc && !sq && !dq && blank(c))) {
+    int plain = !esc && !sq && !dq;
+    if (plain && (c == '<' || c == '>')) {
+      tok[k] = 0;
+      size_t w = 1;
+      while (k && tok[0] == '{' && word_(tok[w])) w++;
+      if (!quoted && (strspn(tok, "0123456789") == k || (w > 1 && alpha_(tok[1]) && !strcmp(tok + w, "}")))) k = 0;
+      else if (c == '>' && k && bare && tok[k - 1] == '&') k--;
       if (k) push(&t, dupn(tok, k));
-      k = 0;
+      k = 0; quoted = 0;
+      i += strspn(s + i, "<>|&");
+      i += strspn(s + i, " \t");
+      for (int q1 = 0, q2 = 0, e2 = 0; i < n; i++) {
+        char d = s[i];
+        if (e2) e2 = 0;
+        else if (d == '\\' && !q1) e2 = 1;
+        else if (d == '\'' && !q2) q1 = !q1;
+        else if (d == '"' && !q1) q2 = !q2;
+        else if (!q1 && !q2 && strchr(" \t\n<>", d)) break;
+      }
+      i--;
       continue;
     }
-    if (esc) { tok[k++] = c; esc = 0; }
-    else if (c == '\\' && !sq) esc = 1;
-    else if (c == '\'' && !dq) sq = !sq;
-    else if (c == '"' && !sq) dq = !dq;
-    else tok[k++] = c;
+    if (!c || (plain && blank(c))) {
+      if (k) push(&t, dupn(tok, k));
+      k = 0; quoted = 0;
+      continue;
+    }
+    if (esc) { tok[k++] = c; esc = bare = 0; }
+    else if (c == '\\' && !sq) esc = quoted = 1;
+    else if (c == '\'' && !dq) { sq = !sq; quoted = 1; }
+    else if (c == '"' && !sq) { dq = !dq; quoted = 1; }
+    else { tok[k++] = c; bare = plain; }
   }
   return t;
 }
@@ -580,7 +606,10 @@ static void scan_git(const char *seg) {
       if (++i == t.n) return;
       c = t.v[i];
       if (globby(c)) defer("git-glob");
+      if (strchr(c, '\\')) defer("git-odd-path");
+      if (c[0] == '~' || ((c[0] == '"' || c[0] == '\'') && !wrapped(c, c[0])) || strstr(c, "$HOME") || strstr(c, "${HOME}")) defer("git-odd-path");
       if (wrapped(c, '"') || wrapped(c, '\'')) { c++; c[strlen(c) - 1] = 0; }
+      if (c[0] == '~' || strpbrk(c, "\"'")) defer("git-odd-path");
     } else if (!strcmp(t.v[i], "-c") || !strcmp(t.v[i], "--git-dir") || !strcmp(t.v[i], "--work-tree") || !strcmp(t.v[i], "--namespace")) {
       if (++i == t.n) return;
       if (globby(t.v[i])) defer("git-glob");
