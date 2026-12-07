@@ -246,6 +246,7 @@ check_command_string() {
   IFS='
 '
   for seg in $(git_split_chains "$1"); do
+    gp_may_run git "$seg" || [ $? -ne 1 ] || continue   # only a definite no skips
     gp_trim "$seg"; seg=$_gp
     [ -z "$seg" ] && continue
     if ! check_segment "$seg"; then

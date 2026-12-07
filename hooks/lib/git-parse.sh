@@ -61,6 +61,19 @@ gp_unquote() { # $1 = quote char, $2 = value: sed 's/^"\(.*\)"$/\1/' (or the ' f
   case $2 in "$1"*"$1") _gp=${2#"$1"}; _gp=${_gp%"$1"} ;; esac
 }
 
+# gp_may_run <name> <segment> — false when no command in the segment, nested `sh -c`
+# ones included, can be <name> or */<name>. A guard skips such a segment without the
+# forks that reading it costs: most lines of a long heredoc. The guards take a command
+# word as typed, less one pair of outer quotes, so it must stand in the text between
+# blanks, quotes, a slash or chain operators. A wildcard could expand to it, and a
+# non-ASCII byte could be a space in this locale: those segments are always read.
+gp_may_run() {
+  case $2 in *[*?[]*) return 0 ;; *"$1"*) ;; *) return 1 ;; esac
+  case $2 in *[!"$_gp_ascii"]*) return 0 ;; esac
+  case " $2 " in *[\ /\"\'\;\|\&]"$1"[\ \"\'\;\|\&]*) return 0 ;; esac
+  return 1
+}
+
 # git_extract_sh_c_inner <raw> — detect a `sh|bash -c <inner>` wrapper at the
 # raw-string level (BEFORE any token split, so a quoted inner command like
 # `sh -c "git reset --hard"` is not shredded). Strips a leading run of
