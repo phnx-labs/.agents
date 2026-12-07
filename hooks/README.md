@@ -122,6 +122,7 @@ implementation. See [§Subrule hooks](#subrule-hooks-rules-not-this-tree).
 | [`03-vacation-recap.py`](./user-prompt-submit/03-vacation-recap.py) | On a long gap since the session's last prompt, reminds the agent to open with a back-from-vacation recap |
 | [`04-verify-work-state.py`](./user-prompt-submit/04-verify-work-state.py) | Records a hashed goal boundary plus transcript byte offset in `verify-work-complete`'s session-keyed hook database; never stores prompt text |
 | [`06-investigate-first-reminder.sh`](./user-prompt-submit/06-investigate-first-reminder.sh) | Interactive Claude only: injects the investigate-first rule before the agent writes its first token (a Stop hook cannot take back text already shown) |
+| [`07-auto-goal.py`](./user-prompt-submit/07-auto-goal.py) | Claude, Codex and Antigravity: when the owner gives a clear, checkable task without `/goal`, a detached child asks Haiku for the end state and types `/goal <condition>` into the session with `agents send --channel session`. Once per session; a typed `/goal` wins |
 
 ### `stop/` — Stop
 
