@@ -450,7 +450,7 @@ SEG_CWD=""
 # where emit_deny's `exit 2` would kill only that subshell and the guard would
 # return 0 — allowing exactly what it just detected.
 _SEG_FILE="${_HIT_FILE}.segs"
-trap 'rm -f "$_HIT_FILE" "$_SEG_FILE" "${_SEG_FILE}.new" "${_SEG_FILE}.new.u"' EXIT INT TERM
+trap 'rm -f "$_HIT_FILE" "$_SEG_FILE" "${_SEG_FILE}.git" "${_SEG_FILE}.todo" "${_SEG_FILE}.new" "${_SEG_FILE}.new.u"' EXIT INT TERM
 
 # Segment, then expand: every segment is stripped of leading wrappers and, if an
 # interpreter is behind them, unwrapped and re-segmented. Iterating over SEGMENTS
@@ -459,6 +459,9 @@ trap 'rm -f "$_HIT_FILE" "$_SEG_FILE" "${_SEG_FILE}.new" "${_SEG_FILE}.new.u"' E
 # nesting cannot loop.
 : > "$_SEG_FILE"
 check_command_string "$cmd" > "$_SEG_FILE"
+# Each pass opens only the segments the last one added.
+_todo="${_SEG_FILE}.todo"
+cp "$_SEG_FILE" "$_todo"
 _pass=0
 while [ "$_pass" -lt 4 ]; do
   _pass=$((_pass + 1))
@@ -474,16 +477,16 @@ while [ "$_pass" -lt 4 ]; do
     if _inner_cmd=$(unwrap_dash_c "$_stripped") && [ -n "$_inner_cmd" ] && [ "$_inner_cmd" != "$_s" ]; then
       check_command_string "$_inner_cmd" >> "$_new"
     fi
-  done < "$_SEG_FILE"
+  done < "$_todo"
   [ -s "$_new" ] || { rm -f "$_new"; break; }
   # Keep only genuinely new lines, so a self-referential unwrap cannot spin.
   sort -u "$_new" > "${_new}.u"
-  _grew=0
+  : > "$_todo"
   while IFS= read -r _l; do
-    grep -Fxq "$_l" "$_SEG_FILE" 2>/dev/null || { printf '%s\n' "$_l" >> "$_SEG_FILE"; _grew=1; }
+    grep -Fxq "$_l" "$_SEG_FILE" 2>/dev/null || { printf '%s\n' "$_l" >> "$_SEG_FILE"; printf '%s\n' "$_l" >> "$_todo"; }
   done < "${_new}.u"
   rm -f "$_new" "${_new}.u"
-  [ "$_grew" = 1 ] || break
+  [ -s "$_todo" ] || break
 done
 
 # Capture `cd <dir>` from the SEGMENTS, not the raw command, so a cd inside an
@@ -498,10 +501,20 @@ if [ -n "$_cd_target" ]; then
   [ -d "$_cd_target" ] && SEG_CWD=$_cd_target
 fi
 
+# The walk below skips every segment whose command is not git, after a tokenizer fork
+# to find out: seconds on a long heredoc. One pass drops those first. tokenize only
+# removes quotes, backslashes and a `$`, so without them a `git` token is a whole word
+# (or the end of a path). The walk also expands globs, and what one could expand to is
+# not worth guessing: keep any line with a wildcard and g, i, t in order.
+LC_ALL=C awk '
+  {
+    l = $0
+    gsub(/["\047\\$]/, "", l)
+    if (l ~ /(^|[ \t\/])git([ \t]|$)/ || (l ~ /[*?\[]/ && l ~ /g.*i.*t/)) print
+  }' "$_SEG_FILE" > "${_SEG_FILE}.git" || cp "$_SEG_FILE" "${_SEG_FILE}.git"
+
 while IFS= read -r seg; do
   [ -n "$seg" ] || continue
-  # tokenize only drops characters, so a `git` token needs g, i, t in order.
-  case $seg in *g*i*t*) ;; *) continue ;; esac
   _oldifs=${IFS:-}
   IFS='
 '
@@ -666,6 +679,6 @@ while IFS= read -r seg; do
     esac
     inspect_path "$_t"
   done
-done < "$_SEG_FILE"
+done < "${_SEG_FILE}.git"
 
 exit 0
