@@ -215,6 +215,16 @@ hooks:
       - UserPromptSubmit
     script: user-prompt-submit/06-investigate-first-reminder.sh
     timeout: 3
+  # Types `/goal <condition>` into the session when the owner gives a clear,
+  # checkable task without one (PHNX-4727). Returns at once; a detached child makes
+  # one Haiku call and runs `agents send --channel session`. To turn it off, put
+  #   auto-goal: {enabled: false, override: true}
+  # under hooks: in ~/.agents/agents.yaml, then run `agents sync`.
+  auto-goal:
+    events:
+      - UserPromptSubmit
+    script: user-prompt-submit/07-auto-goal.py
+    timeout: 5
   linear-tasks:
     events:
       - SessionStart
