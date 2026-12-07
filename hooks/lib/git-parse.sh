@@ -346,6 +346,15 @@ git_split_chains() {
   '
 }
 
+# gp_split_chains <cmd> — set $_gp to what $(git_split_chains) prints. A command with no
+# operator and no newline is its own only segment.
+gp_split_chains() {
+  case $1 in
+    *[\;\|\&]*|*"$_gp_nl"*) _gp=$(git_split_chains "$1") ;;
+    *) _gp=$1 ;;
+  esac
+}
+
 # git_scan_segment <segment> — reduce ONE already-split segment to the git
 # invocation it runs, then dispatch to the consumer's `git_on_command` callback.
 #
@@ -571,6 +580,15 @@ write_scan_segment() {
 '
   done
   IFS=$_ws_oldifs ;;
+  esac
+
+  # The rest acts only on these command words. Without a quote, backslash or wildcard
+  # every token is a piece of this text, so a segment with none of them is done.
+  case $_ws_raw in
+    *[\"\'\\*?[]*) ;;
+    *command*|*exec*|*nohup*|*unbuffer*|*caffeinate*|*time*|*env*) ;;
+    *cd*|*tee*|*cp*|*rsync*|*mv*|*install*) ;;
+    *) return 0 ;;
   esac
 
   _ws_oldifs=${IFS-}
