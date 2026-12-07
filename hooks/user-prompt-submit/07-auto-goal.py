@@ -107,7 +107,8 @@ def typeable(text: str) -> str:
 
 
 def classify(prompt: str, cwd: str) -> tuple[str, str]:
-    """("goal", condition), ("no", "") or ("error", detail)."""
+    """("goal", condition), ("no", reason) or ("error", detail). A reason never quotes text:
+    not-a-task (the model said no), short-condition, or unparsed (no JSON verdict)."""
     import model_call
 
     deadline = time.monotonic() + CHILD_BUDGET_S - SEND_TIMEOUT_S
@@ -118,11 +119,15 @@ def classify(prompt: str, cwd: str) -> tuple[str, str]:
                            env={CHILD_SENTINEL: "1"})
     if reply["outcome"] != "ok":
         return "error", reply["outcome"] + (":" + reply["detail"] if reply["detail"] else "")
-    obj = model_call.first_json_object(reply["text"]) or {}
+    obj = model_call.first_json_object(reply["text"])
+    if obj is None or not isinstance(obj.get("goal"), bool):
+        return "no", "unparsed"
+    if obj["goal"] is False:
+        return "no", "not-a-task"
     condition = typeable(str(obj.get("condition") or ""))
-    if obj.get("goal") is True and len(condition.split()) >= 4:
-        return "goal", condition
-    return "no", ""
+    if len(condition.split()) < 4:
+        return "no", "short-condition"
+    return "goal", condition
 
 
 def send_goal(session_id: str, condition: str) -> tuple[bool, str]:
