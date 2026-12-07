@@ -258,6 +258,7 @@ entry = {
     "sessionId": sid,
     "cwd": cwd,
     "tmuxPane": os.environ.get("TMUX_PANE", ""),
+    "tmuxSocket": os.environ.get("TMUX", "").split(",")[0],
     "startedAtMs": int(time.time() * 1000),
 }
 # Fields the launcher stamps at spawn (pid-registry writePidSessionEntry) that
@@ -266,6 +267,7 @@ LAUNCHER_PRESERVE = (
     "agent",
     "cwd",
     "tmuxPane",
+    "tmuxSocket",
     "startedAtMs",
     "terminalId",
     "launchId",
