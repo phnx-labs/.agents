@@ -97,12 +97,15 @@ The one exception is `main-branch-guard`: `../agents.yaml` registers it through 
 `pre-tool-use/main-branch-guard.sh` wrapper, so its subrule `hooks.yaml` must not list it.
 
 `main-branch-guard.c`, beside the shell guard, answers only "certainly allowed" (exit 0) and
-defers everything else. It is in **shadow**: `main-branch-guard-shadow.sh` runs both, uses the
-shell guard's answer alone, and logs the pair to `~/.agents/.cache/state/hooks/main-branch-guard/`
-(`wrong-allow.*` holds any payload the binary allowed and the shell denied). Change the shell
-guard or `hooks/lib/git-parse.sh` and you change the C in the same PR, then run
-`main-branch-guard-diff.py <binary> --count 20000` (no wrong allow) and
-`main-branch-guard-mutants.py` (the comparison still catches every planted bug).
+defers everything else. It is in **shadow**: `main-branch-guard-shadow.sh` answers with the shell
+guard, then runs the binary in the background and logs the pair to
+`~/.agents/.cache/state/hooks/main-branch-guard/` (`wrong-allow.*` holds payloads the binary
+allowed and the shell denied). Change the shell guard or `hooks/lib/git-parse.sh` and you change
+the C in the same PR, then run `main-branch-guard-diff.py <binary> --count 20000` (no wrong allow)
+and `main-branch-guard-mutants.py` (every planted bug still caught).
+Before the binary may decide anything, it must live where the guard stops agents writing (the
+state directory is not such a place), and it must fail closed, as the shell guard does, when no
+JSON parser or shared lib is present.
 
 ## Execution order is NOT guaranteed — never depend on it
 

@@ -12,6 +12,7 @@ git init -q -b main "$T/repo"
 STATE="$HOME/.agents/.cache/state/hooks/main-branch-guard"
 pass=0; fail=0
 check() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "  FAIL $1"; fi; }
+logged() { for _ in $(seq 50); do [ "$(tail -1 "$STATE/shadow.log" 2>/dev/null)" = "$1" ] && return 0; sleep 0.1; done; return 1; }
 run() { printf '{"tool_name":"Bash","cwd":"%s","tool_input":{"command":"%s"}}' "$1" "$2" | sh "$ENTRY" 2>"$T/err"; }
 
 run "$T/repo" 'git add f'; rc=$?
@@ -22,17 +23,21 @@ if command -v cc >/dev/null 2>&1; then
   check "binary built in the background" '[ -x "$STATE/allow" ]'
   run "$T/repo" 'git add f'; rc=$?
   check "with the binary: still denied, message kept" '[ $rc -eq 2 ] && grep -q "PRIMARY working tree" "$T/err"'
-  check "logged as deferred" '[ "$(tail -1 "$STATE/shadow.log")" = "3 2 git-primary" ]'
+  check "logged as deferred" 'logged "3 2 git-primary"'
   run "$T/repo" 'ls -la | head -3'; rc=$?
-  check "allowed by both" '[ $rc -eq 0 ] && [ "$(tail -1 "$STATE/shadow.log")" = "0 0 " ]'
+  check "allowed by both" '[ $rc -eq 0 ] && logged "0 0 "'
 
   printf '#!/bin/sh\ncat >/dev/null\nexit 0\n' > "$STATE/allow"
   run "$T/repo" 'git add f'; rc=$?
   check "a binary that allows everything changes nothing" '[ $rc -eq 2 ]'
-  check "and its payload is kept" 'grep -q "git add f" "$STATE"/wrong-allow.*'
+  check "and its payload is kept, private" 'logged "0 2 " && sleep 0.2 && [ -z "$(find "$STATE" -name "wrong-allow.*" -perm +077 2>/dev/null || find "$STATE" -name "wrong-allow.*" -perm /077)" ] && grep -q "git add f" "$STATE"/wrong-allow.*'
   printf '#!/bin/sh\nkill -SEGV $$\n' > "$STATE/allow"
   run "$T/repo" 'git add f'; rc=$?
   check "a crashing binary changes nothing" '[ $rc -eq 2 ]'
+
+  printf '#!/bin/sh\nsleep 30\n' > "$STATE/allow"
+  start=$(date +%s); out=$(run "$T/repo" 'git add f' 2>&1); rc=$?; took=$(( $(date +%s) - start ))
+  check "a hanging binary delays nothing, even with the output captured (${took}s)" '[ $rc -eq 2 ] && [ $took -lt 4 ]'
 
   cc -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -O2 -o "$T/allow" "$DIR/main-branch-guard.c"
   if ! python3 "$DIR/main-branch-guard-diff.py" "$T/allow" --count "${MBG_DIFF_COUNT:-300}" > "$T/diff" 2>&1; then cat "$T/diff"; fi
