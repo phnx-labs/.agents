@@ -96,6 +96,11 @@ the rule text. When you change a subrule guard, edit that subrule dir only.
 The one exception is `main-branch-guard`: `../agents.yaml` registers it through the
 `pre-tool-use/main-branch-guard.sh` wrapper, so its subrule `hooks.yaml` must not list it.
 
+**Make a slow guard start fewer programs before considering another language.** A compiled
+main-branch-guard was tried in shadow (#581) and dropped (#590, owner decision 2026-12-07): once the
+shell guard went from 9 programs to 2 for `ls` (#588), the binary would have saved 2 to 11 ms across
+all 15 Bash hooks, and every change to the guard would have had to be made twice.
+
 ## Execution order is NOT guaranteed — never depend on it
 
 The `NN-` prefix is **cosmetic**. Registration order is YAML declaration order in
