@@ -78,6 +78,8 @@
 
 ### Fixed
 
+- **git-guard, rm-guard and large-file-add-guard are faster on long commands.** A line that cannot run `git` or `rm` is skipped without starting a process. On a 6 KB script in a heredoc rm-guard goes from about 130 to 40 ms and the other two from about 145 to 80 ms; answers are unchanged.
+
 - **public-artifact-guard is faster on long commands.** One pass finds the lines that can hold a `git` command, instead of a tokenizer process for nearly each line, and nested `sh -c` commands are opened once. A 6 KB script in a heredoc goes from about 250 ms to about 100 ms; answers are unchanged.
 
 - **main-branch-guard protects the installed guards.** A write to the hook shims (`~/.agents/.cache/shims/hooks/`) or to the guard's compiled half is refused, from the file tools and from the shell. agents-cli and the guard's own build still write them.
