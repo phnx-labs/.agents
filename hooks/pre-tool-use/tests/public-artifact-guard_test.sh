@@ -418,6 +418,15 @@ done
 run_guard "git add $ART/monetize-agents-cli.md" "$NOPARSE"
 check "fails CLOSED when no jq/node/python is available" 2 "$RC"
 
+# --- A glob the shell would expand to git --------------------------------------
+# The one-pass filter must not drop these; each needs a file named git to match.
+_was=$PWD; mkdir -p "$SANDBOX/globs/sub"; : > "$SANDBOX/globs/git"; : > "$SANDBOX/globs/sub/git"; cd "$SANDBOX/globs" || exit 1
+for _g in '[g]it' 'g?t' '"g[i ]t"' "'g[ i]t'" 's[u]b/[g]it' './s[u]b/g[i]t' 'sudo nice -n 5 env A=1 command [g]it'; do
+  run_guard "echo git; $_g add $ART/notes.md"
+  check "glob that expands to git: $_g" 2 "$RC"
+done
+cd "$_was" || exit 1
+
 # --- Harness portability: Grok CLI camelCase payloads (toolName/toolInput) ----
 # Grok delivers camelCase hook stdin; the guard MUST deny publishing a
 # confidential artifact exactly as for the snake_case twins above, and MUST NOT

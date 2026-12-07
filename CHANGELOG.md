@@ -78,6 +78,8 @@
 
 ### Fixed
 
+- **public-artifact-guard is faster on long commands.** One pass finds the lines that can hold a `git` command, instead of a tokenizer process for nearly each line, and nested `sh -c` commands are opened once. A 6 KB script in a heredoc goes from about 250 ms to about 100 ms; answers are unchanged.
+
 - **main-branch-guard protects the installed guards.** A write to the hook shims (`~/.agents/.cache/shims/hooks/`) or to the guard's compiled half is refused, from the file tools and from the shell. agents-cli and the guard's own build still write them.
 
 - **main-branch-guard follows `cd`.** A write or `git add` reached through a `cd` in a subshell, a group or after `if`, `for` and the like, or through `~`, a variable or a partly quoted path, is judged where it lands, and so is `git --work-tree`. A `cd` only ever adds a checkout to judge against; a subshell's ends at its `)`.
