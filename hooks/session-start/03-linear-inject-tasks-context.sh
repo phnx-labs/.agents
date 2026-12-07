@@ -97,12 +97,13 @@ except subprocess.TimeoutExpired:
 # call just leaves the fields empty and the basename fallback takes over.
 CWD_PROJECT_NAME=""
 OTHER_PROJECT_NAMES=""
-if command -v agents >/dev/null 2>&1; then
-  # One call: `projects view . --json` longest-matches the cwd to a def and
-  # returns {name, linear:{name, projectId}, root}. We want linear.name — the
-  # board label ("AGI"), what the project rows below match on. Several defs may
-  # point at one Linear project, so the board name is the right key.
-  CWD_PROJECT_NAME=$(_to 3 agents projects view . --json 2>/dev/null | python3 -c '
+resolve_cwd_project() {
+  if command -v agents >/dev/null 2>&1; then
+    # One call: `projects view . --json` longest-matches the cwd to a def and
+    # returns {name, linear:{name, projectId}, root}. We want linear.name — the
+    # board label ("AGI"), what the project rows below match on. Several defs may
+    # point at one Linear project, so the board name is the right key.
+    CWD_PROJECT_NAME=$(_to 3 agents projects view . --json 2>/dev/null | python3 -c '
 import json, sys
 try:
     d = json.load(sys.stdin) or {}
@@ -110,8 +111,9 @@ try:
 except Exception:
     pass
 ' 2>/dev/null || true)
-fi
-export CWD_PROJECT_NAME
+  fi
+  printf '%s' "$CWD_PROJECT_NAME"
+}
 
 # The basename fuzz stays armed even when the def resolved. It is the fallback
 # for two cases, and disabling it on a merely-PRESENT linear.name failed closed:
@@ -220,12 +222,18 @@ QUERY='{
 }'
 BODY=$(python3 -c 'import json,sys; print(json.dumps({"query": sys.argv[1]}))' "$QUERY")
 
+# The project lookup, this request and the lane sweep below need nothing from each
+# other, so they run together and the brief waits for the slowest, not for the sum.
+tmp=$(mktemp -d 2>/dev/null) || exit 0
+trap 'rm -rf "$tmp"' EXIT
+resolve_cwd_project > "$tmp/project" 2>/dev/null < /dev/null &
+
 # Self-bounded: without --max-time the only limit is the harness's own hook timeout,
 # so a reachable-but-slow Linear API would stall every SessionStart on every harness.
-result=$(curl -s --connect-timeout 3 --max-time 8 -X POST https://api.linear.app/graphql \
+curl -s --connect-timeout 3 --max-time 8 -X POST https://api.linear.app/graphql \
   -H "Content-Type: application/json" \
   -H "Authorization: $LINEAR_API_KEY" \
-  -d "$BODY" 2>/dev/null)
+  -d "$BODY" > "$tmp/brief" 2>/dev/null < /dev/null &
 
 # The "other agent lanes" counts need the WHOLE active cycle, and Linear caps a
 # page at 250 — this workspace already has more open than that, so counting from
@@ -271,6 +279,10 @@ print('|'.join(x for x in names if x) or '-', cur or '-')
   lanes_cursor="\"$lnext\""
 done
 export LANES
+
+wait
+export CWD_PROJECT_NAME="$(cat "$tmp/project" 2>/dev/null)"
+result=$(cat "$tmp/brief" 2>/dev/null)
 
 echo "$result" | python3 -c "
 import datetime, json, sys, os, re
