@@ -34,7 +34,7 @@ Organize AI coding agents into teams for parallel collaboration. This skill teac
 
 ## Split a task across a team
 
-`/swarm <task>` lands here; `/swarm plan|spec|debug` and `/plan`, `/spec`, `/debug`
+`/swarm <task>` lands here; `/swarm plan|spec|debug` and `/plan`, `/debug`
 use this section for their fan-out. You architect, teammates execute.
 
 1. **Find the seams before spawning.** Scope with in-process subagents (`Explore` /

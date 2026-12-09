@@ -12,7 +12,7 @@ the [`teams`](../../skills/teams/SKILL.md) skill, so they are written down once.
 | Surface | Use when |
 | --- | --- |
 | **`/swarm`** (top-level) | Routes `plan` / `spec` / `debug` to that mode; any other task loads the `teams` skill |
-| `/plan`, `/spec`, `/debug` (top-level) | Aliases of `/swarm:plan`, `/swarm:spec`, `/swarm:debug` |
+| `/plan`, `/debug` (top-level) | Aliases of `/swarm:plan`, `/swarm:debug` |
 
 ## Modes
 
