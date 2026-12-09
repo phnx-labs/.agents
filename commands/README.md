@@ -20,9 +20,8 @@ commands are often thin wrappers that only invoke a skill (harness-friendly).
 
 | Command | What it does |
 |---|---|
-| [`/plan`](./plan.md) | Visual product brief, goals/non-goals, accurate diagrams, and a reviewable change proposal via `swarm:plan` |
+| [`/plan`](../skills/plan/SKILL.md) (skill) | Visual product brief, goals/non-goals, accurate diagrams, and a reviewable change proposal via `swarm:plan` |
 | [`/swarm`](./swarm.md) | Fan work across parallel agents via the `teams` skill, or run a swarm mode (`plan` / `spec` / `debug`) |
-| [`/spec`](./spec.md) | Write down how a capability behaves today, checked blind by independent agents against the code (routes to `swarm:spec`) |
 | [`/debug`](./debug.md) | Trace the data path, attribute regressions to the responsible agent/session and explain how they slipped, then have independent agents confirm the root cause (routes to `swarm:debug`) |
 | [`/blame`](./blame.md) | Trace a regression — a feature that worked and silently broke — to the culprit change, the removed/skipped test that let it through, and the agent/session behind it. Read-only forensics, no fix |
 
@@ -33,10 +32,7 @@ debt moved into the code plugin, and became architectural restructuring there:
 
 ## Ship and review
 
-| Command | What it does |
-|---|---|
-| [`/finish`](./finish.md) | Alias of `/sessions:finish` — drive the current task all the way to delivered: verify end-to-end, docs, commit, PR, release checklist, close the ticket. Never stops at a recap, blocker, or partial handoff |
-
+Driving a task to delivered is `/sessions:finish` in the [`sessions` plugin](../plugins/sessions/README.md).
 Commit, queue delivery, and demos are `/work:commit`, `/work:loop`, and `/work:demo` in the
 [`work` plugin](../plugins/work/README.md); research is
 [`/research:research`](../plugins/research/README.md).
@@ -49,11 +45,10 @@ recap-and-leave, run `/recap` then [`/self:close`](../plugins/self/README.md).
 |---|---|
 | [`/recap`](./recap.md) | Recap the current session, or transfer concise context from a prior session selected by ID, prefix, or keywords |
 | [`/continue`](./continue.md) | Alias of `/sessions:continue` — resume prior work **in this session** (reattach only if genuinely live); group-capable. Also finishes crashed sessions headlessly (`/continue recover`). |
-| [`/insights`](./insights.md) | Alias of `/sessions:insights` — orchestrate `agents insights` + mix + perf + resources into evidence-backed actions |
 | [`/recall`](./recall.md) | Alias of `/sessions:search` — pull ranked, snippet-level context from prior sessions on a topic, without loading full transcripts. Falls back to the bundled `recall.py` when the CLI is thin — it's the only path that recovers assistant answers, since the index never stores them. |
-| [`/learn`](./learn.md) | Post-session reflection that writes durable improvements forward — distill the lessons that generalize and route them to the right skill/rule/memory; `/learn <target>` audits one skill or command across all past sessions |
+| [`/learn`](../skills/learn/SKILL.md) (skill) | Post-session reflection that writes durable improvements forward — distill the lessons that generalize and route them to the right skill/rule/memory; `/learn <target>` audits one skill or command across all past sessions |
 
-The procedures for `/continue`, `/insights`, and `/recall` live in the
+The procedures for `/continue` and `/recall` live in the
 [`sessions` plugin](../plugins/sessions/README.md) skills. Top-level files only invoke those
 skills (`/continue` → `/sessions:continue`). Picking a whole project back up is
 [`/work:resume`](../plugins/work/README.md). Recovering after a crash finishes the work
@@ -66,7 +61,7 @@ window-reopening `sessions:restore` was removed.
 
 | Command | What it does |
 |---|---|
-| [`/teams`](./teams.md) | Spawn parallel agents to work on a task together |
+| [`/teams`](../skills/teams/SKILL.md) (skill) | Spawn parallel agents to work on a task together |
 
 The `tickets` skill is the general-purpose primitive (list, claim, comment, close).
 [`/work:loop triage`](../plugins/work/README.md) is a board-wide sweep that forces every open
@@ -82,7 +77,6 @@ without touching code; `/work:dispatch` delegates one authorized task;
 | Command | What it does |
 |---|---|
 | [`/visualize`](./visualize.md) | Turn a concept, dataset, or finding into one visual page a busy reader gets in one scroll: the answer first, the form picked by the job, one proper diagram over a long table, real logos and photos, and shorter prose that never cuts risks. Renders through the `artifacts` skill's `kind: visual`, reviewed by the artifact critic |
-| [`/prototype`](./prototype.md) | Alias of `/design:prototype` — a working, clickable screen or flow built from the product's own design system |
 
 ## Observe
 

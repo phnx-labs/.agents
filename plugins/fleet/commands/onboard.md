@@ -43,7 +43,7 @@ only through the sanctioned paths, and only with the user's explicit OK:
   <provider> --auth <type>` — account bundles use `policy: never`, so reads are
   headless and Touch-ID-free on any OS. "The account isn't logged in" is a false
   blocker, not a reason to hand off. Other sanctioned paths: `agents
-  accounts add` (provider accounts), `agents profiles login <provider>` (API-key
+  accounts add` (provider accounts), `agents accounts add <name> --provider <provider>` (API-key
   providers), the agent's own native login flow, or `agents setup`. Two auth models
   exist on this fleet — native OAuth (preferred when available; per-machine and never
   copied) *or* a long-lived setup-token/API-key bundle stored via `agents accounts add`

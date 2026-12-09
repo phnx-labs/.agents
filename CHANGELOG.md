@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Removed
+
+- **Dead hooks and shadowed commands are gone.** `user-prompt-submit/02-expand-prompt-skill-refs.py` was never registered. `stop/check-outcome-backfill.py` lost its runner when routines were removed, and its table never had a row. `/plan`, `/learn` and `/teams` never ran in Claude, because same-named skills shadow them. `/finish`, `/insights`, `/prototype` and `/spec` had no uses in 60 days and repeated the namespaced skills in every session's listing.
+
+### Fixed
+
+- **Instructions no longer point at things that do not exist.** `agents output`, `agents cost`, `agents notify`, `agents profiles login`, `agents pty`, `agents projects for-cwd`, `linear issue`, `agents cli install` (now `agents clis install`), the `~/.agents-system/` path, a `rabbit-hole` subagent, a `docs` skill, a "/plan open-on-Mac transport", a top-level `/recover` and a section of `foundations` that was removed. Claude-facing hook and critic text no longer names Codex's `view_image` tool. Found by the 2026-12-08 instruction audit.
+
 ### Added
 
 - **A clear task starts a `/goal` on its own (PHNX-4727).** Agents stop partway when the owner forgets `/goal`: of 12 sessions on one box in the last 14 days that the stop judge read a goal for, 10 ended `partly`. The new `user-prompt-submit/07-auto-goal.py` returns in about 40 ms and forks a detached child that asks Haiku whether the prompt is a task with a checkable end state; if it is, the child types `/goal <condition>` into the same live session with `agents send --channel session --to <session id>`, which Claude Code, Codex and Antigravity all accept, mid-turn included. Questions, explanations, reviews and "show me a plan first" stay untouched (11 of 11 sample prompts classified right, about 3 s each). One auto-goal per session, and a `/goal` the owner typed always wins. The outcome (`started`, `declined`, `failed`, with the condition) goes in `autoGoal` in the session's turn record; no prompt text is stored. Off switch: `auto-goal: {enabled: false, override: true}` under `hooks:` in `~/.agents/agents.yaml`. Codex needs agents-cli with the Enter settle delay (phnx-labs/agi-cli#4140), or the typed `/goal` sits unsent in its composer.

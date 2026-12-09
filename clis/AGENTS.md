@@ -2,7 +2,7 @@
 
 Humans start at [README.md](./README.md).
 
-One `.yaml` per host CLI. The filename is the tool id: `mq.yaml` is `agents cli install mq`.
+One `.yaml` per host CLI. The filename is the tool id: `mq.yaml` is `agents clis install mq`.
 
 ## Manifest shape
 

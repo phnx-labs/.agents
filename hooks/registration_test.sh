@@ -22,11 +22,8 @@
 #   3. it is in the INTENTIONALLY_UNREGISTERED allowlist below, with a reason.
 # Anything matching none of those fails.
 #
-# Case 2 searches ONLY within registered scripts, so the "referenced but the
-# caller is itself unregistered" trap does not pass: 02-expand-prompt-bang-
-# commands.py is referenced by 02-expand-prompt-skill-refs.py, but that caller
-# has no entry, so a reference from it would not count (bang-commands passes
-# only because it has its own entry, expand-bang-commands).
+# Case 2 searches ONLY within registered scripts, so a script referenced only by
+# another unregistered script does not pass.
 #
 # Manifest is resolved from $HERE/../agents.yaml; override with
 # REGISTRATION_MANIFEST for a fixture (e.g. a restored historical agents.yaml).
@@ -38,8 +35,6 @@ MANIFEST="${REGISTRATION_MANIFEST:-$HERE/../agents.yaml}"
 # Scripts deliberately present-but-unregistered. Format: "<script>|<reason>".
 # Keep unindented; parsed field-by-field on '|'.
 INTENTIONALLY_UNREGISTERED='
-02-expand-prompt-skill-refs.py|unfinished feature — git log -S over the manifest returns zero commits, so it was never registered; register it or delete it, do not treat it as a regression
-check-outcome-backfill.py|offline analysis of already-recorded check telemetry; deliberately never on a hook path, run by hand
 '
 
 fail=0

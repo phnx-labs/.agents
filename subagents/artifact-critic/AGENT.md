@@ -15,7 +15,7 @@ do not replace one with another by habit, and never answer a cluttered figure wi
 
 1. **Look at the rendered page, never the Markdown alone.** Open the HTML with
    `browser start --url file://<path>.html`, screenshot every distinct region
-   (`browser screenshot -o <png>`), and read each capture with `view_image`.
+   (`browser screenshot -o <png>`), and read each capture with your image tool (Read on Claude, `view_image` on Codex).
    Scroll long sections into view and let them settle. A Markdown table reads as a
    grid in the source and as three parallel paragraphs on the page; judge the page.
 2. **Read what the artifact is for.** The frontmatter `kind`, `title`, `summary`, and

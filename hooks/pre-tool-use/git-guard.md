@@ -277,7 +277,7 @@ entry. The hook is on the actual PreToolUse path for this Claude version
 | Path | Role |
 |---|---|
 | `~/.agents/hooks/git-guard.sh` | Canonical source |
-| `~/.agents/hooks/git-guard.md` | This document |
+| `hooks/pre-tool-use/git-guard.md` | This document |
 | `~/.agents/agents.yaml` → `hooks.git-guard` | Manifest: PreToolUse, matcher `Bash`, agents claude+codex+gemini, timeout 5s |
 | `~/.agents/.history/versions/<agent>/<ver>/home/.claude/hooks/git-guard.sh` | Per-version synced copy |
 | `~/.claude/settings.json` `.hooks.PreToolUse[]` | Active registration |

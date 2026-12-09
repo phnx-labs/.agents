@@ -39,13 +39,13 @@ you are testing, not the proof. You are proving the owner got what they asked fo
 Before touching the product, reconstruct **what was actually asked for**:
 
 - **This session's opening request** — the owner's own words, verbatim.
-- **The ticket** — its acceptance criteria, not its title. `linear issue <id>` /
+- **The ticket** — its acceptance criteria, not its title. `linear tasks <id>` /
   `gh issue view`.
 - **The PR** — description + what it claims to do.
 - **Every prior thread on the topic** — run `/recall` (`sessions:search`) so you pull
   ALL the context without reloading full transcripts:
   ```bash
-  python3 ~/.agents/plugins/sessions/skills/search/recall.py --since 60d "<topic/ticket>"
+  python3 ~/.agents/.system/plugins/sessions/skills/search/recall.py --since 60d "<topic/ticket>"
   ```
 
 Write the intent down in one paragraph. This is the yardstick every later step measures

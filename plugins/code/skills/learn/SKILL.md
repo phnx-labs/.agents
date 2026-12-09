@@ -36,8 +36,8 @@ never rewrite completed history merely to attach a lesson.
 ## Refining the workflow
 
 A recurring lesson about how work is executed may belong in the nearest existing
-`code:*` skill: queue ownership in `loop`, review in `review`, architecture in `refactor`,
-and commits in `commit`. Tool mechanics belong in that tool's skill; release details
+skill: queue ownership in `work:loop`, review in `code:review`, architecture in
+`code:refactor`, and commits in `work:commit`. Tool mechanics belong in that tool's skill; release details
 belong in the repository release process. Use the top-level `learn` engine's filters
 for workflow changes: generalization, recurrence, root cause, and durability.
 

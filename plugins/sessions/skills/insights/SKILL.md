@@ -2,7 +2,7 @@
 name: insights
 description: "Analyze how you and your agents work across harnesses — orchestrates agents insights, insights mix, perf, and sessions stats into one evidence-backed action list. No separate trends/perf slash commands. Triggers on: /insights, /sessions:insights, 'session insights', 'how have I been working', 'where do agents stall', 'skill dead weight', usage friction, harness mix."
 argument-hint: "[--since 30d | --all] [--agent <harness>] [--project <name>] [--json] [--narrative]"
-allowed-tools: Bash(agents insights*), Bash(sessions*), Bash(agents cost*), Bash(agents output*), Bash(jq *), Bash(ls *), Read(*), Write(*), Task(*)
+allowed-tools: Bash(agents insights*), Bash(sessions*), Bash(jq *), Bash(ls *), Read(*), Write(*), Task(*)
 user-invocable: true
 ---
 
@@ -27,8 +27,6 @@ explicitly asked for a shareable HTML artifact.
 
 Related (only if the ask needs them; not the default path):
 
-- `agents cost` — what it cost
-- `agents output` — what shipped
 - `agents view` — live quota
 
 If `$ARGUMENTS` already names one engine (`mix`, `perf`, `stats`, `insights` alone),
