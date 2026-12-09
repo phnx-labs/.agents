@@ -1,10 +1,14 @@
 """What this turn did about opening pages for the owner, read from the transcript.
 
-Prints "<opened> <page>": opened is yes (an open whose result confirms it), failed
+Prints "<opened> <page> <prompt> <handed> <shared>": opened is yes (an open whose result confirms it), failed
 (tried, never confirmed), no, or unknown (no owner prompt found), and
 page is the first page this turn wrote under an artifact home, else an artifact its
 reply names, else "-"; then the
-index of the owner prompt the turn started at, so a block counter resets per prompt.
+index of the owner prompt the turn started at, so a block counter resets per prompt;
+then whether a blocked ask handed the page to the owner; then shared: yes (an
+`artifacts share` publish succeeded, or a confirmed open was of an https link),
+failed (a publish was tried and never succeeded, so a local open is the fallback),
+or no.
 A turn starts at the owner's last prompt; harness-injected records don't count.
 """
 import json, os, re, sys
@@ -109,6 +113,44 @@ def handed_off(records, done, page):
     return False
 
 
+# A publish, not a subcommand that lists, edits or removes pages.
+PUBLISH = re.compile(r"\bartifacts\s+share\s+(?!(?:delete|unshare|visibility|people|open|update|status"
+                     r"|list|edit|revisions|media)\b|-h\b|--help\b)\S")
+PUBLISHED = re.compile(r"https://[^\s\"'\\]+")
+LINK_SHOWN = re.compile(r"\bbrowser\s+show\s+\\?[\"']?https://(?!localhost|127\.)")
+
+
+def shared(records, done, confirmed):
+    """Whether the page reached the owner as a share link this turn."""
+    tried = False
+    for call_id, command in confirmed:
+        if LINK_SHOWN.search(command):
+            return "yes"
+    for r in records:
+        if r.get("type") != "assistant":
+            continue
+        for b in (r.get("message") or {}).get("content") or []:
+            if not (isinstance(b, dict) and b.get("type") == "tool_use"):
+                continue
+            command = str((b.get("input") or {}).get("command") or "")
+            if not PUBLISH.search(command):
+                continue
+            tried = True
+            text, is_error = done.get(b.get("id"), ("", True))
+            if not is_error and not FAILED.search(text) and PUBLISHED.search(text):
+                return "yes"
+    for r in records:
+        p = r.get("payload") or {}
+        if p.get("type") in ("function_call", "custom_tool_call", "local_shell_call"):
+            blob = json.dumps(p)
+            if PUBLISH.search(blob):
+                tried = True
+                text, _ = done.get(p.get("call_id"), ("", True))
+                if not FAILED.search(text) and PUBLISHED.search(text):
+                    return "yes"
+    return "failed" if tried else "no"
+
+
 def results(records):
     """Tool results by call id, for Claude tool_result blocks and Codex outputs."""
     out = {}
@@ -191,12 +233,12 @@ def said(r):
 
 last = max((i for i, r in enumerate(records) if human(r)), default=None)
 if last is None:
-    print("unknown - - no")
+    print("unknown - - no no")
 else:
     turn = records[last:]
     done = results(turn)
     tried = list(opens(turn))
-    confirmed = [i for i, c in tried if i in done and not FAILED.search(done[i][0]) and landed(c, done[i][0])]
+    confirmed = [(i, c) for i, c in tried if i in done and not FAILED.search(done[i][0]) and landed(c, done[i][0])]
     opened = "yes" if confirmed else ("failed" if tried else "no")
     page = next((w for r in turn for w in written(r)), "-")
     if page == "-":
@@ -209,4 +251,4 @@ else:
                 break
     # The one sanctioned way past an unopened page: a blocked ask filed to the owner.
     handed = "yes" if handed_off(turn, done, page) else "no"
-    print(opened, absolute(page) if page != "-" else "-", last, handed)
+    print(opened, absolute(page) if page != "-" else "-", last, handed, shared(turn, done, confirmed))

@@ -74,9 +74,9 @@ and its own contract.
     "created_at":"<date>","updated_at":"<date>"}
    ```
 
-   When the artifact is published, record the returned slug in `share_url` and
-   pass it back via `--slug` on the next publish — that is what keeps a
-   long-running artifact on one stable link.
+   When the artifact is published, record the returned full URL in `share_url`
+   and pass its slug back via `--slug` on the next publish — that is what keeps
+   a long-running artifact on one stable link.
 
 3. Capture the subject project before authoring in that directory. Run
    `agents projects list --json` and match the project the artifact is about,
@@ -249,33 +249,36 @@ and its own contract.
    without `verdict: pass`; the plan-presentation hook checks for it. Only this
    block can answer a table warning.
 
-8. Open it for the owner, unasked. The turn that presents a plan, report, review
-   or visual is the turn that opens the finished HTML on their interactive
-   machine with the configured viewer (`browser show <path-or-url> --json`).
-   Never hand back a path and wait to be asked; the owner runs hundreds of
-   sessions and cannot chase links. Check the result for the actual viewer or
-   fallback. If rendering elsewhere, copy the self-contained HTML and
-   any linked companion files into a dated durable artifact directory there;
-   never write into a primary checkout. Give the exact entry link in the reply.
+8. Share it owner-only, then open the share link for the owner, unasked. The
+   local file is the source; the link is the deliverable. It opens on any of the
+   owner's devices, carries a comment rail, and lists in the Rush console under
+   Artifacts. A local path opened from another host is only a copied snapshot.
+
+   ```bash
+   artifacts share "$PAGE" --visibility me --json   # republish: --slug <slug>
+   browser show "<url from the result>" --json
+   ```
+
+   Share the rendered HTML (or Markdown, which renders first), hand-written review
+   pages included. Record the URL in the sidecar's `share_url`, then post it on the
+   ticket and the PR the page covers, so each points back to the artifact the way
+   the artifact links to them. Never share by committing the page to a repository.
+   `me` opens only for the owner; widen to `--visibility org` or `public` only when
+   the user asks. Never put credentials or confidential material in the source,
+   `DESIGN.md`, or a widened share. When the share fails (signed out, no endpoint),
+   open the local HTML instead and say why the link is missing.
+
+   The turn that presents a plan, report, review or visual is the turn that shares
+   and opens it. Never hand back a path and wait to be asked; the owner runs
+   hundreds of sessions and cannot chase links. Check the `browser show` result for
+   the actual viewer or fallback, and give the share URL in the reply.
 
    For a visual change, include inspected before/after captures at comparable
    widths and states, with a short statement of the expected difference. For
    interaction, show the opened state or a short recording as well as the entry
    view. Label mockups as proposed and captures as observed; screenshots of a
    prototype do not prove a production rollout. If the interactive machine is
-   unreachable, retain the files and report their exact paths.
-
-9. Share owner-only, never by committing the page to a repository:
-
-   ```bash
-   artifacts share "$SOURCE" --visibility me
-   ```
-
-   `me` opens only for the owner and lists the page in the Rush console under
-   Artifacts. Post its link on the ticket and the PR it covers, so each points
-   back to the artifact the way the artifact links to them. Widen to `--visibility org` or
-   `public` only when the user asks. Never put credentials or confidential
-   material in the source, `DESIGN.md`, or a widened share.
+   unreachable, keep the share link and report it with the source path.
 
 ## Evidence: captures and claims
 
@@ -325,8 +328,8 @@ Review page contract:
   nothing overflows.
 - The `artifact-critic` reviewed the page before the owner sees it; record its
   verdict as `"review": {"agent", "session", "verdict"}` in `.artifact.json`.
-- Opened on the owner's machine without being asked, and the reply names its
-  path.
+- Shared owner-only and its link opened on the owner's machine without being
+  asked (step 8); the reply names the link.
 
 ## `kind: plan`
 
@@ -509,6 +512,6 @@ breakdowns or live results to make a visual look complete.
 - A plan, report or visual carries `review:` with `verdict: pass` from the artifact
   critic, a session that is not the author's, and every table it still holds
   is one the critic accepted.
-- Opened on the owner's machine with `browser show`; headless inspection used
-  your own browser.
-- Report the source path, HTML path, and any accepted warnings or share URL.
+- Shared with `artifacts share --visibility me` and the link opened on the owner's
+  machine with `browser show`; headless inspection used your own browser.
+- Report the share URL, the source path, and any accepted warnings.

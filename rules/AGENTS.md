@@ -159,7 +159,9 @@ target product's tokens; no CDN chart libraries.
 
 Scratch goes under `.agents/scratch/` (or `~/.agents/scratch/` outside a repo);
 durable output under `~/.agents/artifacts/yyyy-mm-dd/<slug>/` or, when it ships
-with a feature, in that feature's worktree. No unsolicited documents, no emojis
+with a feature, in that feature's worktree. That file is the source; a page the
+owner reads is delivered as its share link (`artifacts share <page> --visibility
+me`), opened with `browser show <url>` and recorded in the sidecar, ticket and PR. No unsolicited documents, no emojis
 unless asked. For a human-only step, prepare the smallest usable handoff and
 verify it (clipboard contents, a script).
 

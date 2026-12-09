@@ -107,8 +107,10 @@ open_fallback_note() {
 }
 
 # ---- Page check: every turn, not only plans ----------------------------------
-# A turn that wrote a page into an artifact home ends with that page opened for the
-# owner. A stop passes only when the page's open is confirmed, or the agent filed a
+# A turn that wrote a page into an artifact home ends with that page shared and
+# opened for the owner. A stop passes only when the page's open is confirmed and the
+# page was published with `artifacts share` (or a publish was tried and failed, so a
+# local open is the documented fallback), or the agent filed a
 # blocked ask to the owner (`agents feed post … --blocked`) this turn. After
 # PAGE_BLOCK_LIMIT blocks the message says to file that ask; at PAGE_BLOCK_CEILING
 # the hook files it itself and lets the stop through, so nothing loops and the owner
@@ -122,7 +124,11 @@ if [ "$is_plan" != 1 ]; then
   page_written=${2:--}
   prompt_at=${3:--}
   handed_off=${4:-no}
-  if [ "$handed_off" != "yes" ] && { [ "$page_opened" = "no" ] || [ "$page_opened" = "failed" ]; } && [ -n "$page_written" ] && [ "$page_written" != "-" ]; then
+  page_shared=${5:-yes}
+  missing=""
+  { [ "$page_opened" = "no" ] || [ "$page_opened" = "failed" ]; } && missing=open
+  [ -z "$missing" ] && [ "$page_opened" = "yes" ] && [ "$page_shared" = "no" ] && missing=share
+  if [ "$handed_off" != "yes" ] && [ -n "$missing" ] && [ -n "$page_written" ] && [ "$page_written" != "-" ]; then
     session=$(printf '%s' "$input" | jq -r '(.session_id // .sessionId) // empty' 2>/dev/null) || session=""
     [ -n "$session" ] || session=$(basename "${tp%.jsonl}")
     state_dir="${AGENTS_CACHE_DIR:-$HOME/.agents/.cache}/state/hooks/plan-presentation"
@@ -141,12 +147,22 @@ if [ "$is_plan" != 1 ]; then
     fi
     printf '%s %s\n' "$prompt_at" $((blocks + 1)) > "$state" 2>/dev/null || true
     {
-      echo "This turn wrote or pointed the owner at $page_written but never opened it."
-      echo "Open it on the owner's machine before you stop:"
-      echo "  browser show <page.html> --json"
-      echo "Do this unasked, every time. The owner runs hundreds of sessions and"
-      echo "cannot chase paths or ask each agent to open its page."
-      [ "$page_opened" = "failed" ] && open_fallback_note
+      if [ "$missing" = share ]; then
+        echo "This turn opened $page_written as a local file but never shared it."
+        echo "The file is the source; the owner gets the link. Publish it owner-only and open that:"
+        echo "  artifacts share <page.html> --visibility me --json"
+        echo "  browser show <url from the result> --json"
+        echo "Record the URL in the sidecar's share_url and on the ticket and PR it covers."
+        echo "If the publish fails, say why in the reply; a failed publish lets this stop through."
+      else
+        echo "This turn wrote or pointed the owner at $page_written but never opened it."
+        echo "Share it owner-only and open the link on the owner's machine before you stop:"
+        echo "  artifacts share <page.html> --visibility me --json"
+        echo "  browser show <url from the result> --json"
+        echo "Do this unasked, every time. The owner runs hundreds of sessions and"
+        echo "cannot chase paths or ask each agent to open its page."
+        [ "$page_opened" = "failed" ] && open_fallback_note
+      fi
       if [ "$blocks" -ge "$PAGE_BLOCK_LIMIT" ]; then
         echo ""
         echo "If no open can work from here, hand it to the owner instead of stopping silently:"

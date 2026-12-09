@@ -487,6 +487,12 @@ rm -f "$SCAN"/plan-open.html "$SCAN"/plan-open.md
 SID=0
 STOP_AUTO() { printf '{"hook_event_name":"Stop","permission_mode":"auto","session_id":"s-%s","transcript_path":"%s"%s}' "$SID" "$TX" "${1:-}"; }
 next_case() { SID=$((SID + 1)); }
+# The open checks below are about confirming an open; each turn also published the
+# page, so the share check (cases 34-38) stays out of their way.
+add_share() {
+  printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"pub","name":"Bash","input":{"command":"artifacts share /home/u/.agents/artifacts/2026-11-07/r/index.html --visibility me --json"}}]}}' >> "$TX"
+  printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"pub","content":"{\"url\": \"https://share.getrush.ai/u/r\", \"visibility\": \"me\"}"}]}}' >> "$TX"
+}
 
 # 28. Auto mode: the turn wrote a page and never opened it -> BLOCK.
 {
@@ -500,6 +506,7 @@ run 2 "auto mode, page written, not opened -> block" "$(STOP_AUTO)"
 # 29. Same turn, opened with browser show -> ALLOW.
 printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"s","name":"Bash","input":{"command":"browser show /home/u/.agents/artifacts/2026-11-07/report/index.html --json"}}]}}' >> "$TX"
 printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"s","content":"{\"via\": \"profile\", \"profile\": \"arc-work\", \"visible\": true, \"frontmost\": \"Arc\", \"notification\": \"none\"}"}]}}' >> "$TX"
+add_share
 next_case
 run 0 "auto mode, page written and opened -> allow" "$(STOP_AUTO)"
 
@@ -593,6 +600,7 @@ run 0 "in-repo .agents/artifacts write -> allow" "$(STOP_AUTO)"
   printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"o","name":"Bash","input":{"command":"agents ssh zion \"osascript -e '"'"'tell application \\\"Arc\\\"'"'"' -e '"'"'tell front window to make new tab with properties {URL:\\\"file:///x\\\"}'"'"'\""}}]}}'
   printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"o","content":"{\"via\": \"profile\", \"profile\": \"arc-work\", \"visible\": true, \"frontmost\": \"Arc\", \"notification\": \"none\"}"}]}}'
 } > "$TX"
+add_share
 next_case
 run 0 "page opened directly in Arc with AppleScript -> allow" "$(STOP_AUTO)"
 
@@ -609,6 +617,7 @@ run 2 "browser show that reported via none -> block" "$(STOP_AUTO)"
 # 31h. The failed open followed by a confirmed fallback -> ALLOW.
 printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"g","name":"Bash","input":{"command":"browser show /home/u/.agents/artifacts/2026-11-07/r/index.html --os-browser --json"}}]}}' >> "$TX"
 printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"g","content":"{\"via\": \"open\", \"app\": \"Comet\", \"visible\": false, \"frontmost\": \"Comet\", \"notification\": \"plain\"}"}]}}' >> "$TX"
+add_share
 next_case
 run 0 "failed open then confirmed fallback -> allow" "$(STOP_AUTO)"
 
@@ -629,6 +638,7 @@ run 2 "denied open -> block" "$(STOP_AUTO)"
   printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"k","name":"Bash","input":{"command":"browser show /home/u/.agents/artifacts/2026-11-07/r/index.html --json; grep -c x missing.txt"}}]}}'
   printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"k","is_error":true,"content":"Exit code 2\n{\"via\": \"profile\", \"visible\": false, \"frontmost\": \"VSCodium\", \"notification\": \"plain\"}\nerror: could not open missing.txt"}]}}'
 } > "$TX"
+add_share
 next_case
 run 0 "successful open with a later failing command -> allow" "$(STOP_AUTO)"
 
@@ -669,6 +679,7 @@ run 2 "show not visible and no notification sent -> block" "$(STOP_AUTO)"
   printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"s","name":"Bash","input":{"command":"browser show /home/u/.agents/artifacts/2026-11-16/r/index.html"}}]}}'
   printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"s","content":"Opened in Arc (arc-work) on zion (behind VSCodium); notification sent: file:///home/u/.agents/artifacts/2026-11-16/r/index.html"}]}}'
 } > "$TX"
+add_share
 next_case
 run 0 "show line says notification sent -> allow" "$(STOP_AUTO)"
 
@@ -679,6 +690,7 @@ run 0 "show line says notification sent -> allow" "$(STOP_AUTO)"
   printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"s","name":"Bash","input":{"command":"browser show /home/u/.agents/artifacts/2026-11-16/r/index.html"}}]}}'
   printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"s","content":"Opened in Arc (arc-work), selected in its front window with Arc in front: file:///home/u/.agents/artifacts/2026-11-16/r/index.html"}]}}'
 } > "$TX"
+add_share
 next_case
 run 0 "show line says selected in front -> allow" "$(STOP_AUTO)"
 
@@ -689,6 +701,57 @@ run 0 "show line says selected in front -> allow" "$(STOP_AUTO)"
 } > "$TX"
 next_case
 run 2 "artifacts render without opening -> block" "$(STOP_AUTO)"
+
+# --- Share check: a page the owner reads is delivered as its share link ---------
+open_local() {  # a turn that wrote a page and opened the local file, confirmed
+  {
+    printf '%s\n' '{"type":"user","origin":{"kind":"human"},"message":{"role":"user","content":"show me"}}'
+    printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"w","name":"Write","input":{"file_path":"/home/u/.agents/artifacts/2026-12-09/r/index.html","content":"x"}}]}}'
+    printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"s","name":"Bash","input":{"command":"browser show /home/u/.agents/artifacts/2026-12-09/r/index.html --json"}}]}}'
+    printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"s","content":"{\"via\": \"profile\", \"visible\": true, \"frontmost\": \"Arc\", \"notification\": \"none\"}"}]}}'
+  } > "$TX"
+}
+share_call() {  # share_call <command> <result> [is_error]
+  python3 -c 'import json,sys; print(json.dumps({"type":"assistant","message":{"content":[{"type":"tool_use","id":"p","name":"Bash","input":{"command":sys.argv[1]}}]}}))' "$1" >> "$TX"
+  python3 -c 'import json,sys; print(json.dumps({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"p","is_error":sys.argv[2]=="1","content":sys.argv[1]}]}}))' "$2" "${3:-0}" >> "$TX"
+}
+
+# 34. Opened the local file, never shared (the 2026-12-04 yt-views-drop case) -> BLOCK,
+# and the block names the share command.
+open_local
+next_case
+run 2 "local page opened but never shared -> block" "$(STOP_AUTO)"
+next_case
+msg=$(printf '%s' "$(STOP_AUTO)" | sh "$HOOK" 2>&1 >/dev/null || true)
+case "$msg" in *"artifacts share"*"--visibility me"*) pass=$((pass+1)); echo "ok   — the share block names artifacts share --visibility me" ;; *) fail=$((fail+1)); echo "FAIL — the share block names artifacts share --visibility me" ;; esac
+
+# 35. Published, then opened -> ALLOW.
+open_local
+share_call 'artifacts share /home/u/.agents/artifacts/2026-12-09/r/index.html --visibility me --json' '{"url": "https://share.getrush.ai/u/r"}'
+next_case
+run 0 "page shared and opened -> allow" "$(STOP_AUTO)"
+
+# 36. A publish that failed (signed out) lets the local open stand -> ALLOW.
+open_local
+share_call 'artifacts share /home/u/.agents/artifacts/2026-12-09/r/index.html --visibility me' "Not signed in. Run 'artifacts auth login'." 1
+next_case
+run 0 "publish failed, local open is the fallback -> allow" "$(STOP_AUTO)"
+
+# 37. Listing or editing shares publishes nothing -> BLOCK.
+open_local
+share_call 'artifacts share list --list-json' '[{"url": "https://share.getrush.ai/u/old"}]'
+next_case
+run 2 "artifacts share list is not a publish -> block" "$(STOP_AUTO)"
+
+# 38. Opening a share link published in an earlier turn -> ALLOW.
+{
+  printf '%s\n' '{"type":"user","origin":{"kind":"human"},"message":{"role":"user","content":"update it"}}'
+  printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"w","name":"Edit","input":{"file_path":"/home/u/.agents/artifacts/2026-12-09/r/index.html"}}]}}'
+  printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"s","name":"Bash","input":{"command":"browser show https://share.getrush.ai/u/r --json"}}]}}'
+  printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"s","content":"{\"via\": \"profile\", \"visible\": true, \"frontmost\": \"Arc\", \"notification\": \"none\"}"}]}}'
+} > "$TX"
+next_case
+run 0 "share link opened -> allow" "$(STOP_AUTO)"
 
 # 32. A turn that touched no page -> ALLOW.
 {
