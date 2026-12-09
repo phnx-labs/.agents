@@ -32,8 +32,6 @@ Only `continue` and `search` keep a plugin-namespaced command door;
 | Alias | Forwards to |
 | --- | --- |
 | `/continue` | `sessions:continue` |
-| `/finish` | `sessions:finish` |
-| `/insights` | `sessions:insights` |
 | `/recall` | `sessions:search` |
 
 The low-level browse/search skill remains the top-level [`sessions`](../../skills/sessions/SKILL.md)

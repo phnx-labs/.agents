@@ -85,7 +85,7 @@ to type.
 | Finish a **queue of engineering tickets** | `/work:loop` | [`work`](plugins/work/README.md) — worktrees, CI, review, release |
 | **One** clear task (any kind) to an agent | `/work:dispatch` | [`work`](plugins/work/README.md) — classifies the task and routes it to an executor |
 | Decide keep/cancel/priority on the **whole board** | `/work:loop triage` | Triage mode — forces keep-and-schedule or cancel, never a hedge state |
-| Drive the **current task** to fully delivered | `/finish` | [`sessions`](plugins/sessions/README.md) — never stops at a recap or partial handoff |
+| Drive the **current task** to fully delivered | `/sessions:finish` | [`sessions`](plugins/sessions/README.md) — never stops at a recap or partial handoff |
 | **Demonstrate** what just landed — real env, before/after, report | `/work:demo` | [`work`](plugins/work/README.md) — recover intent, drive the shipped surface on real inputs, deliver a report on your screen + the PR |
 | Fan work across **parallel agents** | `/swarm` (or `/swarm plan` / `spec` / `debug`) | [`swarm`](plugins/swarm/README.md) |
 | Plan a feature with live research, diagrams, mock-ups + blind check | `/swarm plan …` or `/plan` | Swarm plan is multi-agent; `/plan` is single-agent grounded design |
@@ -94,7 +94,7 @@ to type.
 | Resume prior work in **this** window | `/continue` | [`sessions`](plugins/sessions/README.md) |
 | Pick a whole **project's** work back up | `/work:resume` | Reconstructs its in-flight work, resumes it on workers — [`work`](plugins/work/README.md) |
 | Finish many interrupted sessions **headlessly** | `/continue recover` | Mode of sessions continue |
-| How we have been working (analytics) | `/insights` | insights + trends + perf + stats |
+| How we have been working (analytics) | `/sessions:insights` | insights + trends + perf + stats |
 | Pull ranked, **snippet-level** context from past sessions on a topic | `/recall` | [`sessions`](plugins/sessions/README.md) — layered CLI discovery + a bundled fallback that recovers assistant answers the index never stores |
 | Review PRs this session (or a whole repo scan) | `/code:review` | `code:review` — three modes |
 | Learn a codebase into project `AGENTS.md` | `/code:learn` | Durable nav notes for future agents |
@@ -193,7 +193,7 @@ Each directory has a `README.md` for humans (a catalog of everything in it) and 
 
 | Directory | What it holds |
 |---|---|
-| [`commands/`](commands/README.md) | Slash commands — `/finish`, `/visualize`, `/work:loop`, `/code:review`, `/swarm`, `/continue`, … (see guide above) |
+| [`commands/`](commands/README.md) | Slash commands — `/visualize`, `/work:loop`, `/code:review`, `/swarm`, `/continue`, … (see guide above) |
 | [`skills/`](skills/README.md) | Skills — multi-file capabilities like `browser`, `teams`, `sessions`, `secrets` |
 | [`plugins/`](plugins/README.md) | Plugins — `work` (drain any kind), `code`, `swarm`, `sessions`, `fleet`, `design`, … |
 | [`hooks/`](hooks/README.md) | Lifecycle scripts — session-start context injection, prompt expansion, Stop checks, guards |

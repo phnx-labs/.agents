@@ -4,7 +4,7 @@
 
 ### Removed
 
-- **Dead hooks and shadowed commands are gone.** `user-prompt-submit/02-expand-prompt-skill-refs.py` was never registered. `stop/check-outcome-backfill.py` lost its runner when routines were removed, and its table never had a row. `/plan`, `/learn` and `/teams` never ran in Claude, because same-named skills shadow them. `/finish`, `/insights`, `/prototype` and `/spec` had no uses in 60 days and repeated the namespaced skills in every session's listing.
+- **Dead hooks and shadowed commands are gone.** `user-prompt-submit/02-expand-prompt-skill-refs.py` was never registered. `stop/check-outcome-backfill.py` lost its runner when routines were removed, and its table never had a row. `/plan`, `/learn` and `/teams` never ran in Claude, because same-named skills shadow them. `/finish`, `/insights`, `/prototype` and `/spec` had no uses in 60 days and repeated the namespaced skills in every session's listing; use `/sessions:finish`, `/sessions:insights`, `/design:prototype` and `/swarm:spec`.
 
 ### Fixed
 
