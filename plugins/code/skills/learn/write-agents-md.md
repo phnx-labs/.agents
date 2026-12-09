@@ -1,6 +1,6 @@
 # Writing AGENTS.md files agents actually use
 
-This is a subskill of `docs`. Load it when documenting a directory for agents
+This is a reference of `code:learn`. Load it when documenting a directory for agents
 (`AGENTS.md` / `CLAUDE.md` / `GEMINI.md`) and the README catalog that pairs with it.
 
 

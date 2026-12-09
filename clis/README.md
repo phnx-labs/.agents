@@ -2,7 +2,7 @@
 
 Host CLIs that agents rely on. Each `.yaml` here tells `agents-cli` how to install a tool and
 how to check whether it is already working, so `agents doctor` can report a missing one and
-`agents cli install <name>` can fix it.
+`agents clis install <name>` can fix it.
 
 These are **host tools**, not agents. They are the binaries a skill shells out to.
 
@@ -23,7 +23,7 @@ These are **host tools**, not agents. They are the binaries a skill shells out t
 
 ```bash
 agents doctor              # Host CLIs section — what's missing
-agents cli install mq      # install one
+agents clis install mq      # install one
 ```
 
 > **`mq` name collision.** This is `github.com/muqsitnawaz/mq`, not the unrelated Homebrew

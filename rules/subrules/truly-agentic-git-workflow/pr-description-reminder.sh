@@ -192,7 +192,7 @@ fi
   echo "An agentic developer runs its own feature, looks at the result, and attaches THAT — before opening the PR. A code block or table is not proof of a run; a reviewer should not have to read code to see it works."
   echo
   echo "Do this, then retry (it clears as soon as a run result is attached):"
-  echo "  * RUN the feature and CAPTURE the result: a SCREENSHOT of the running feature (web UI, app screen), or a RECORDING of the flow — a web app via the browser skill, a terminal flow via 'agents pty'."
+  echo "  * RUN the feature and CAPTURE the result: a SCREENSHOT of the running feature (web UI, app screen), or a RECORDING of the flow — a web app via the browser skill, a terminal flow via the term CLI."
   echo "  * For a no-UI change, capture the real run: screenshot the terminal / the passing run, or upload the run's output/log as an asset (not pasted source)."
   echo "  * Attach it: drag into the PR, or reference an on-disk image/recording by full path."
   echo "  * Link the Linear ticket, and the plan file if a plan was shared."

@@ -53,7 +53,7 @@ ask for **structured findings with source URLs**, not prose. Route by what each 
 | **Grok** | `agents run grok "<X/community brief>" --device auto` | **X/Twitter** community chatter — who's shipping, sentiment, real-user complaints, launch reactions. Its privileged data; nothing else sees it. |
 | **Antigravity** | `agents run antigravity "<Google brief>" --device auto` | **Google** search integration — the broad web index, news, forums. |
 | **Perplexity** | **Browser-driven Deep Research** — see §3 | A single **broad, cited report** that goes wider than a targeted crawl. Use it for the "everything on X" sweep. |
-| **Claude fleet** | `agents run claude "<deep-read brief>"` or the `rabbit-hole` subagent | **Deep reading + synthesis** — follow a lead all the way down, read the actual page, resolve conflicts. |
+| **Claude fleet** | `agents run claude "<deep-read brief>"` | **Deep reading + synthesis** — follow a lead all the way down, read the actual page, resolve conflicts. |
 
 Not every question needs all five. A pure market-map leans Codex + Perplexity; a
 reputation/sentiment question leans Grok; a technical-moat question leans Claude deep-read + HN.

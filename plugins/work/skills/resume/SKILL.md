@@ -45,7 +45,7 @@ stopping at the first confident match. `$ARGUMENTS` naming a project short-circu
    subpath — and prints `{name, linear:{name,projectId}, root}`, so it hands you the project
    **and** its Linear binding in one call. Use it when `.name` is non-null; if it is `null`
    the cwd is in no defined project — fall through to step 3. (The session-start hooks
-   resolve the same way via `agents projects for-cwd`; prefer `status --path` here because it
+   resolve projects from the cwd too; use `status --path` here because it
    ships in the current CLI and returns the binding inline. Both are best-effort — always
    tolerate a non-zero exit or a `null` name and fall through, never hard-depend on either.)
 3. **Raw Linear match (fallback)** for an unregistered or deeply nested dir, or when step 2

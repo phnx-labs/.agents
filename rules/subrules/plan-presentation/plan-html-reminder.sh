@@ -370,7 +370,7 @@ fi
     echo "  Inspect without stealing focus:"
     echo "    browser start --url file://\$PWD/.agents/artifacts/\$DATE/plan-<slug>.html"
     echo "    browser screenshot -o /tmp/plan-<slug>.png"
-    echo "    view_image /tmp/plan-<slug>.png"
+    echo "    then read /tmp/plan-<slug>.png with your image tool"
     echo "  Same layout for any related artifact (visuals, reports): .agents/artifacts/yyyy-mm-dd/<title>.md"
   fi
   if [ "$html_ok" = 1 ] && [ "$review_ok" != 1 ]; then

@@ -142,9 +142,8 @@ render it to a self-contained HTML file with `artifacts-cli`, and open it on the
 the user sits at — follow the **`artifacts`** skill for the LOOK (house structure,
 product-brand theming, light/dark toggle, figures as evidence — a behavior
 map or spec-vs-code drawing, plus live captures when the capability has a UI;
-one invented SVG is the compiler floor, not the bar) and the `/plan`
-command's Step 9 for the open-on-Mac transport, using the injected **Host & Fleet**
-context to pick and reach the browser host. Don't duplicate the recipe; reuse it.
+one invented SVG is the compiler floor, not the bar) and open it with
+`browser show`, which reaches the machine the owner sits at. Don't duplicate the recipe; reuse it.
 
 ## Constraints
 

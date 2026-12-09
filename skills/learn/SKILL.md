@@ -96,14 +96,13 @@ Wait for the user's call. They either paste back the `/learn apply …` brief fr
 ## Phase 0 — Anchor to the user's goals and delivery
 
 A lesson is only worth encoding if it moves the user toward what they are actually
-trying to ship. Before you reflect on *friction*, load the two lenses that tell you
+trying to ship. Before you reflect on *friction*, load the goal lens that tells you
 whether a lesson has **leverage** — whether it helps the user move faster and beat
 their milestones, not just tidy a tool. Reflection with no goal in view optimizes the
 agent's comfort; reflection anchored here optimizes the user's outcome.
 
-Pull both cheaply (most is already on hand — the SessionStart Linear hook injects the
-project/milestone summary, and this session likely already ran or can run `agents
-output`):
+Pull it cheaply (most is already on hand — the SessionStart Linear hook injects the
+project/milestone summary):
 
 - **Goals — the Linear ladder.** The user works to **projects → milestones → cycles →
   tasks**, and the question that matters is *how many are being met*. Read the injected
@@ -111,13 +110,8 @@ output`):
   (milestone %, what's Todo/Doing/Done), the active cycle's burn-down, and which
   milestones are **slipping** (past or near their target date with low completion).
   Name the one or two goals currently most at risk — those are where leverage is highest.
-- **Delivery — the output signal.** `agents output --since <window>` is the shipped-work
-  rollup: PRs opened/merged, commits, token burn, cost-per-PR, output-per-$. It tells you
-  whether the bottleneck is *throughput* (little shipping), *cost* (lots of burn per
-  merged PR), or *rework* (PRs opened but not merged). A lesson that raises the weak
-  metric outranks one that doesn't move any.
 
-Hold both as the lens for the whole pass. You are not filing lessons for a library; you
+Hold it as the lens for the whole pass. You are not filing lessons for a library; you
 are removing whatever is between the user and their next met milestone.
 
 ## Phase 1 — Recall, grounded
