@@ -1,6 +1,6 @@
 ---
 name: finish
-description: "Drive the current task to fully delivered — recover the goal, finish what remains, verify end-to-end, docs, commit, PR, release checklist, close the ticket. Never stops at a recap, blocker, or partial handoff. Triggers on: /finish, 'finish this', 'drive it to done', 'ship it', 'don't stop at a recap', 'see it through'."
+description: "Drive the current task to fully delivered — recover the goal, finish what remains, verify end-to-end, docs, commit, PR, release checklist, close the ticket. Never stops at a recap, blocker, or partial handoff. Triggers on: /sessions:finish, 'finish this', 'drive it to done', 'ship it', 'don't stop at a recap', 'see it through'."
 argument-hint: "[extra context]"
 allowed-tools: Bash(agents *), Bash(gh *), Bash(git *), Bash(linear *), Bash(rg *), Bash(fd *), Bash(ls *), Bash(cat *), Bash(jq *), Read(*), Write(*), Edit(*), Task(*), AskUserQuestion(*)
 user-invocable: true
@@ -14,9 +14,9 @@ This is not a recap. It is an execution contract: recover the goal, finish what 
 verify the real flow, and ship. If the current task is genuinely already delivered (e.g.
 `/continue` just drove it there), say so **with evidence** and stop there.
 
-> **`/finish` vs the neighbors.** For draining a whole *queue* of tickets/branches to
+> **`/sessions:finish` vs the neighbors.** For draining a whole *queue* of tickets/branches to
 > merged, that's `/work:loop` (any kind). To *recap and
-> exit* the session, that's `/recap` then `/self:close`. `/finish` is the anti-stopping
+> exit* the session, that's `/recap` then `/self:close`. `/sessions:finish` is the anti-stopping
 > driver for the one task in front of you.
 
 ## 1 — Recover the contract
@@ -97,7 +97,7 @@ the authority and takes precedence — and it has exactly two end states: you we
 ship (you own the whole chain, `merged → published → tagged → fleet-upgraded →
 installed-version-verified`), or the user explicitly scoped you away from releasing (you name
 who owns it). There is no release train, and "merged + a changelog fragment" is never where
-/finish ends: if the registry is behind the default branch, driving or verifiably watching
+/sessions:finish ends: if the registry is behind the default branch, driving or verifiably watching
 the release **is the remaining work** — the lease (`release-lease.sh`) serializes concurrent
 releasers, so start it and let the lease refuse you if another *verified-live* releaser
 holds it. Verify the result landed in the registry (not just that the script exited 0). Do

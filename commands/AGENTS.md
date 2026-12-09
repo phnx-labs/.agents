@@ -36,7 +36,7 @@ rule still references the old `/name`. `grep -rn "/<oldname>"` from the repo roo
 
 ## Aliases point at the canonical definition
 
-A top-level alias such as `/finish` or `/continue` is a thin route to a plugin skill
+A top-level alias such as `/continue` or `/recall` is a thin route to a plugin skill
 (`/sessions:finish`, `/sessions:continue`). The canonical behavior lives in the plugin
 skill; the alias only invokes it with `$ARGUMENTS`; never copy behavior into an alias.
 Keep a short top-level name only for a command people type often. Everything else is
@@ -52,6 +52,6 @@ set only.
 ## Do not block on the user
 
 Commands that ask for permission before acting on their own verdict violate F1 of the
-ruleset. `/code:review` merges on green; `/code:refactor` lands its reversible tier without asking; `/finish` drives the current task to delivered.
+ruleset. `/code:review` merges on green; `/code:refactor` lands its reversible tier without asking; `/sessions:finish` drives the current task to delivered.
 Reserve a question for genuine scope ambiguity. This has been fixed repo-wide once already —
 do not reintroduce it.

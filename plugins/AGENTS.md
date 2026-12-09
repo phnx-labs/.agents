@@ -55,7 +55,7 @@ copies of one rubric is the drift the reviewer itself is built to catch.
 
 ## The canonical definition lives in the plugin
 
-A top-level alias such as `/finish` (`/sessions:finish`) only routes to the plugin skill
+A top-level alias such as `/continue` (`/sessions:continue`) only routes to the plugin skill
 with `$ARGUMENTS`; the canonical behavior lives in the plugin skill, never copied into an
 alias. Most plugin commands have no top-level alias: `/work:commit`, `/work:loop`,
 `/work:demo`, `/work:resume`, and `/research:research` are reached only by their prefix.
