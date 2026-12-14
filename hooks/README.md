@@ -84,11 +84,11 @@ implementation. See [§Subrule hooks](#subrule-hooks-rules-not-this-tree).
 | Hook | What it does |
 |---|---|
 | [`04-session-identity.sh`](./session-start/04-session-identity.sh) | The single "who am I" hook — session id, transcript path, runtime. Enriches by-pid with `sessionId` while **preserving** launcher `terminalId` / `launchId` (Factory / `--active` join keys) |
-| [`03-linear-inject-tasks-context.sh`](./session-start/03-linear-inject-tasks-context.sh) | Injects Team & Agents, **every project** (milestones + top open tickets; cwd-matched first), then the active cycle grouped by project. Credentials from `~/.linear-cli/config.json` only (never `secrets` / bare `secrets` / Touch ID); skips with a one-line fix when absent |
+| [`03-linear-inject-tasks-context.sh`](./session-start/03-linear-inject-tasks-context.sh) | Injects ranked goals (newest update or brief), the week and day goals, and the top 5 tickets delegated to this agent in the cwd's project. Milestones, descriptions and other projects are one `linear tasks` call away. Credentials from `~/.linear-cli/config.json` only (never `secrets` / Touch ID); skips with a one-line fix when absent |
 | [`07-inject-device-topology.sh`](./session-start/07-inject-device-topology.sh) | Host and fleet topology, live load/memory, configured browser routing and viewer |
-| [`08-inject-repo-inflight.sh`](./session-start/08-inject-repo-inflight.sh) | In-flight PRs and agents working on this project |
-| [`05-session-start-autosync.sh`](./session-start/05-session-start-autosync.sh) | Brings the machine current — config repos, secrets, sessions |
-| [`10-inject-credentials-catalog.py`](./session-start/10-inject-credentials-catalog.py) | Value-free "Credentials you can reach": secrets bundles (name, key count, description) and signed-in browser profiles (service, account), so an agent self-serves with `secrets exec` instead of asking the human. Cached 10m, global; silent when there is nothing to list |
+| [`08-inject-repo-inflight.sh`](./session-start/08-inject-repo-inflight.sh) | Open PRs, what just merged (release PRs left out), and agents working on this project. Each repository is asked once |
+| [`05-session-start-autosync.sh`](./session-start/05-session-start-autosync.sh) | Runs `agents sync` in the background at most every 4 hours. A failure is logged to `~/.agents/.cache/state/last-autosync.log`, retried after 15 minutes, and named at session start until a sync succeeds |
+| [`10-inject-credentials-catalog.py`](./session-start/10-inject-credentials-catalog.py) | Value-free "Credentials you can reach": every secrets bundle by name and the signed-in browser profiles (service, account), so an agent self-serves with `secrets exec` instead of asking the human. Cached 10m, global; silent when there is nothing to list |
 
 ### `pre-tool-use/` — PreToolUse
 
@@ -102,7 +102,7 @@ implementation. See [§Subrule hooks](#subrule-hooks-rules-not-this-tree).
 | [`public-artifact-guard.sh`](./pre-tool-use/public-artifact-guard.sh) | Blocks staging confidential business strategy into the committed `.agents/artifacts/` dir (RUSH-3033) |
 | [`01-git-require-clean-tree.sh`](./pre-tool-use/01-git-require-clean-tree.sh) | Blocks `git pull` / `rebase` / autostash while the tree is dirty; skips explicit plan-mode events |
 | [`09-mailbox-inject.py`](./pre-tool-use/09-mailbox-inject.py) | Delivers queued messages into a running session |
-| [`11-visual-readback-nudge.py`](./pre-tool-use/11-visual-readback-nudge.py) | Advises rendering and reading back a visual artifact before it leaves the session |
+| [`11-visual-readback-nudge.py`](./pre-tool-use/11-visual-readback-nudge.py) | Once per session, advises rendering and reading back a visual artifact before it leaves the session |
 | [`12-repo-freshness.py`](./pre-tool-use/12-repo-freshness.py) | Before a tool touches a **primary** checkout (once per repo per 10 min): fetches, fast-forwards when clean and only behind, otherwise tells the agent how far behind and where to read current code. Skips linked worktrees; never forces, stashes, or blocks |
 | [`linear-guard.py`](./pre-tool-use/linear-guard.py) | DENYs an agent creating a Linear project (`linear projects create`); NUDGEs (non-blocking) before an agent files an issue (`linear create`) to fix-now or dispatch instead of filing bloat |
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Drives the real `secrets` CLI against a throwaway store (HOME and SECRETS_HOME
-# both point into a sandbox), so the catalog the hook matches against is real.
+# `secrets` and `browser` are PATH stubs. The real CLI must not run here: on macOS
+# it writes to the login keychain whatever HOME and SECRETS_HOME say.
 set -u
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -13,15 +13,18 @@ check() {
   else fail=$((fail + 1)); echo "FAIL - $1: expected [$3], got [$2]"; fi
 }
 
-command -v secrets >/dev/null || { echo "SKIP - secrets CLI not installed"; exit 0; }
-
-export HOME="$SANDBOX" SECRETS_HOME="$SANDBOX/secrets" SECRETS_PASSPHRASE=test-only SECRETS_NO_USAGE_TRACK=1
-secrets create stripe.com --description "Stripe test account" >/dev/null 2>&1
-secrets add stripe.com STRIPE_SECRET_KEY --value sk_test_placeholder >/dev/null 2>&1
-secrets create __claude__ >/dev/null 2>&1
-# Generic bundle names a real machine carries; none may turn an ordinary word
-# into a match (review finding on #481).
-for b in share auth prod; do secrets create "$b" >/dev/null 2>&1; done
+export HOME="$SANDBOX"
+mkdir -p "$SANDBOX/bin"
+# Generic bundle names a real machine carries (share, auth, prod); none may turn an
+# ordinary word into a match (review finding on #481).
+cat > "$SANDBOX/bin/secrets" <<'STUB'
+#!/usr/bin/env bash
+[ "$*" = "list --json" ] || exit 1
+echo '[{"name":"stripe.com","keys":1,"description":"Stripe test account","value":"sk_test_placeholder"},{"name":"__claude__","keys":1},{"name":"share","keys":0},{"name":"auth","keys":0},{"name":"prod","keys":0}]'
+STUB
+printf '#!/usr/bin/env bash\necho "[]"\n' > "$SANDBOX/bin/browser"
+chmod +x "$SANDBOX/bin/secrets" "$SANDBOX/bin/browser"
+export PATH="$SANDBOX/bin:$PATH"
 
 # Runs the hook; prints "BLOCK" (exit 2 + message on stderr) or "PASS" (exit 0).
 run() {

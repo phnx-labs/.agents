@@ -7,12 +7,18 @@ out of the window by newer-created-but-earlier-merged ones. Verified against
 agents-cli, where #2734 merged most recently and ranked third. For a section
 whose entire job is "what just landed", that is the wrong order.
 
+Release PRs (`chore(release): …`) are left out: they say a version shipped, not what
+changed, and they crowd out the merges an agent must not redo.
+
 Reads the raw --json array on stdin, writes "- #N title" lines. argv[1] caps the
 count. Any parse failure prints nothing and exits 0 — this feeds a SessionStart
 brief, which must degrade rather than wedge.
 """
 import json
+import re
 import sys
+
+RELEASE = re.compile(r"^(?:chore|build|ci)\(release\)", re.I)
 
 try:
     rows = json.load(sys.stdin)
@@ -27,7 +33,8 @@ try:
 except (IndexError, ValueError):
     limit = 5
 
-rows = [r for r in rows if isinstance(r, dict) and r.get("mergedAt")]
+rows = [r for r in rows if isinstance(r, dict) and r.get("mergedAt")
+        and not RELEASE.match(r.get("title") or "")]
 rows.sort(key=lambda r: r["mergedAt"], reverse=True)
 
 for row in rows[:limit]:

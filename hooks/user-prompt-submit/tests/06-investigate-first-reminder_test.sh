@@ -9,6 +9,8 @@ pass=0; fail=0
 out=$(printf '{"prompt":"x"}' | CLAUDE_CODE_ENTRYPOINT=cli bash "$HOOK"); rc=$?
 if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q '^Investigate first:'; then pass=$((pass+1)); else fail=$((fail+1)); echo "  FAIL interactive: rc=$rc out=$out"; fi
 
+if [ "${#out}" -le 120 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "  FAIL length: ${#out} characters on every message"; fi
+
 out=$(printf '{"prompt":"x"}' | CLAUDE_CODE_ENTRYPOINT=sdk-cli bash "$HOOK"); rc=$?
 if [ "$rc" -eq 0 ] && [ -z "$out" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "  FAIL headless: rc=$rc out=$out"; fi
 

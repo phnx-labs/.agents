@@ -1,7 +1,6 @@
 #!/bin/bash
-# SessionStart hook: inject Linear context at start —
-#   goals (active initiatives) · team/agents · every project (open milestones +
-#   top open tickets) · active cycle.
+# SessionStart hook: inject a short Linear brief at start —
+#   goals (active initiatives) · this week · today · your top tickets.
 #
 # Credentials: ONLY the Linear CLI's plaintext config at
 #   ~/.linear-cli/config.json  (apiKey + teamId, 0600, written by `linear setup`)
@@ -12,20 +11,15 @@
 # a SessionStart hook must not pop biometry or hang (macOS/Linux/Windows). The
 # LINEAR_CLI_CONFIG env var overrides the config path for tests.
 #
-# Layout of the injection (token-budgeted brief, not a full board dump):
-#   0. Goals — Active Linear initiatives, ranked, each with its brief and
-#      projects. Initiatives are the business goals; there is no other goal
-#      store, so a stale goal is fixed in Linear, not in a rule file. Below
-#      them: the company week goal (the active cycle's name), and the API-key
-#      owner's "Weekly goal" and today's "Daily goal" issues with their
-#      sub-issues as to-dos. Claude Code previews only the first 2 KB of hook
-#      output, so this block stays first and short.
-#   1. Team & Agents
-#   2. Projects — every non-canceled/completed project, cwd-matched first,
-#      each with milestones + top open tickets (priority-sorted)
-#   3. Active cycle — Your Tasks first (scoped to the cwd's project when one is
-#      matched, with a cross-project pointer for the rest), then open work
-#      grouped by project
+# Every session pays for these bytes, so the brief carries only what decides what
+# to work on next; `linear tasks` and `linear projects` hold the rest.
+#   1. Goals — Active Linear initiatives, ranked, each with its newest update (or
+#      its brief). There is no other goal store, so a stale goal is fixed in
+#      Linear, not in a rule file. Below them: the company week goal (the active
+#      cycle's name), and the API-key owner's "Weekly goal" and today's "Daily
+#      goal" issues with their sub-issues as to-dos.
+#   2. Top tickets — the work delegated to this agent in the cwd's project, by
+#      priority. Claude Code previews only the first 2 KB of hook output.
 
 # Which agent/harness is running this hook (for the "Your Tasks" bucket). The
 # script's own path names the agent on every launch path; AGENT_SELF overrides.
@@ -90,18 +84,14 @@ except subprocess.TimeoutExpired:
 # subpath, so a worktree, a subdir, and two projects sharing one monorepo root
 # all resolve correctly — none of which a basename comparison can do.
 #
-# Cost: one CLI call, measured 0.28-0.31s on an idle box. The brief below
-# already budgets 8s of curl and the lane sweep up to 3s against a `timeout: 15`
-# manifest cap, so ~0.3s here stays inside the remaining headroom. It is
-# bounded and fails open — no `agents` on PATH, no def for this cwd, or a slow
-# call just leaves the fields empty and the basename fallback takes over.
+# Bounded, and it fails open: no `agents` on PATH, no def for this cwd, or a slow
+# call leaves the name empty and the basename fallback takes over.
 CWD_PROJECT_NAME=""
-OTHER_PROJECT_NAMES=""
 resolve_cwd_project() {
   if command -v agents >/dev/null 2>&1; then
     # One call: `projects view . --json` longest-matches the cwd to a def and
     # returns {name, linear:{name, projectId}, root}. We want linear.name — the
-    # board label ("AGI"), what the project rows below match on. Several defs may
+    # board label, what the tickets below are scoped by. Several defs may
     # point at one Linear project, so the board name is the right key.
     CWD_PROJECT_NAME=$(_to 3 agents projects view . --json 2>/dev/null | python3 -c '
 import json, sys
@@ -150,16 +140,15 @@ if not os.environ.get("LINEAR_TEAM_ID") and c.get("teamId"):
 fi
 export LINEAR_API_KEY LINEAR_TEAM_ID
 
-# One round trip: active-goal initiatives, the key owner's week and day goal
-# issues, users, every team project (milestones + top open issues), and the
-# active-cycle board with project on each issue. Build the JSON body
+# One round trip: goals, the key owner's week and day goal issues, the team's
+# project names, this agent's queue, and the active cycle. Build the JSON body
 # in Python to sidestep GraphQL-in-bash quoting.
 # The day goal is due on the LOCAL calendar day, the same day the python block
 # below reads as TODAY.
 export TODAY=$(date +%F)
 QUERY='{
   initiatives(first: 5, filter: { status: { eq: "Active" } }) {
-    nodes { name description content status targetDate sortOrder lastUpdate { body createdAt } projects(first: 20) { nodes { name } } }
+    nodes { name description content status targetDate sortOrder lastUpdate { body createdAt } }
   }
   viewer { name displayName }
   myDayGoal: issues(first: 1, filter: {
@@ -178,52 +167,29 @@ QUERY='{
   }) {
     nodes { identifier title dueDate cycle { isActive } }
   }
-  users(first: 250) { nodes { displayName name email active app guest } }
   team(id: "'"$LINEAR_TEAM_ID"'") {
-    projects(first: 50) {
-      nodes {
-        name state status { name type } progress
-        projectMilestones(first: 20) { nodes { name targetDate progress sortOrder } }
-        issues(first: 8, filter: { state: { type: { nin: ["completed", "canceled"] } } }) {
-          nodes { identifier title priority state { name type } assignee { displayName } }
-        }
-      }
-    }
+    projects(first: 50) { nodes { name status { type } } }
     myOpenIssues: issues(first: 100, filter: {
       state: { type: { nin: ["completed", "canceled"] } }
       cycle: { isActive: { eq: true } }
       delegate: { name: { eqIgnoreCase: "'"$AGENT_SELF_SAFE"'" } }
     }) {
-      nodes {
-        identifier title description state { name type } priority
-        assignee { name }
-        delegate { name }
-        labels { nodes { name } }
-        project { name }
-        updatedAt
-      }
+      nodes { identifier title priority state { name } assignee { isMe } project { name } }
       pageInfo { hasNextPage }
     }
     activeCycle {
       name startsAt endsAt
       issues(first: 250, filter: { state: { type: { nin: ["completed", "canceled"] } } }) {
+        nodes { identifier title priority state { name } assignee { isMe } delegate { name } project { name } }
         pageInfo { hasNextPage }
-        nodes {
-          identifier title description state { name type } priority
-          assignee { name }
-          delegate { name }
-          labels { nodes { name } }
-          project { name }
-          updatedAt
-        }
       }
     }
   }
 }'
 BODY=$(python3 -c 'import json,sys; print(json.dumps({"query": sys.argv[1]}))' "$QUERY")
 
-# The project lookup, this request and the lane sweep below need nothing from each
-# other, so they run together and the brief waits for the slowest, not for the sum.
+# The project lookup and this request need nothing from each other, so they run
+# together and the brief waits for the slower one, not for the sum.
 tmp=$(mktemp -d 2>/dev/null) || exit 0
 trap 'rm -rf "$tmp"' EXIT
 resolve_cwd_project > "$tmp/project" 2>/dev/null < /dev/null &
@@ -235,558 +201,181 @@ curl -s --connect-timeout 3 --max-time 8 -X POST https://api.linear.app/graphql 
   -H "Authorization: $LINEAR_API_KEY" \
   -d "$BODY" > "$tmp/brief" 2>/dev/null < /dev/null &
 
-# The "other agent lanes" counts need the WHOLE active cycle, and Linear caps a
-# page at 250 — this workspace already has more open than that, so counting from
-# the page above understated every lane and dropped some entirely. This second
-# request asks only for delegate names, so it is small and fast (~0.5s against
-# the 8s budget). Strictly additive: any failure leaves LANES empty and the
-# python block falls back to counting the page, saying so.
-# Budget: this hook is registered with `timeout: 15` in agents.yaml, and the
-# brief above already claims 8 of those seconds. The sweep gets 3 pages at 1s —
-# 11s of network worst case, leaving ~4s for the script's own work.
-#
-# That headroom is not slack. The timeout covers wall-clock, not just curl, and
-# this script spawns up to nine python3 interpreters: ~0.85s on an idle box and
-# ~1.2s under contention, which is exactly when SessionStart runs. A budget that
-# merely fits inside 15s on paper gets killed in practice.
-#
-# And a kill is not a degraded brief — the sweep runs BEFORE anything prints, so
-# overrunning delivers zero bytes. A slow or oversized workspace instead falls
-# back to counting the cycle page, which says so. Live sweep pages measure
-# 0.23-0.26s, so 1s is still ~4x headroom.
-LANES=""
-lanes_cursor="null"
-for _ in 1 2 3; do
-  lq='{ team(id: "'"$LINEAR_TEAM_ID"'") { activeCycle { issues(first: 250, after: '"$lanes_cursor"', filter: { state: { type: { nin: ["completed", "canceled"] } } }) { nodes { delegate { name } } pageInfo { hasNextPage endCursor } } } } }'
-  lbody=$(python3 -c 'import json,sys; print(json.dumps({"query": sys.argv[1]}))' "$lq" 2>/dev/null) || break
-  lpage=$(curl -s --connect-timeout 1 --max-time 1 -X POST https://api.linear.app/graphql \
-    -H "Content-Type: application/json" -H "Authorization: $LINEAR_API_KEY" \
-    -d "$lbody" 2>/dev/null) || break
-  read -r lnames lnext < <(printf '%s' "$lpage" | python3 -c "
-import json, sys
-try:
-    conn = json.load(sys.stdin)['data']['team']['activeCycle']['issues']
-except Exception:
-    print('! !'); raise SystemExit
-names = [((n.get('delegate') or {}).get('name') or '') for n in conn.get('nodes', [])]
-info = conn.get('pageInfo') or {}
-cur = info.get('endCursor') if info.get('hasNextPage') else ''
-print('|'.join(x for x in names if x) or '-', cur or '-')
-" 2>/dev/null) || break
-  [ "$lnames" = "!" ] && { LANES=""; break; }
-  [ "$lnames" != "-" ] && LANES="$LANES|$lnames"
-  [ "$lnext" = "-" ] && { LANES="${LANES}|COMPLETE"; break; }
-  lanes_cursor="\"$lnext\""
-done
-export LANES
-
 wait
 export CWD_PROJECT_NAME="$(cat "$tmp/project" 2>/dev/null)"
-result=$(cat "$tmp/brief" 2>/dev/null)
 
-echo "$result" | python3 -c "
-import datetime, json, sys, os, re
+python3 - "$tmp/brief" 2>&1 <<'PY'
+import datetime, json, os, re, sys
 
-# Sanitized upstream: this is printed into the injected context, so it must not
-# be able to carry newlines or markup.
 SELF = os.environ.get('AGENT_SELF_SAFE') or 'claude'
 HINTS = [h for h in os.environ.get('CWD_PROJECT_HINTS', '').split(',') if h.strip()]
-# Set when \`agents projects\` resolved this cwd to a def carrying a linear.name.
-# Authoritative when present: HINTS is then empty and the fuzz never runs.
 CWD_PROJECT = (os.environ.get('CWD_PROJECT_NAME') or '').strip()
+TODAY = os.environ.get('TODAY') or datetime.date.today().isoformat()
+PRIORITY = {1: 'Urgent', 2: 'High', 3: 'Medium', 4: 'Low'}
+TICKET_CAP = 5
+TODO_CAP = 8
+# One budget shared by every initiative, so the week and day lines below still
+# land inside the 2 KB that Claude Code previews.
+GOAL_TEXT = 1000
+
 
 def norm(s):
     return re.sub(r'[^a-z0-9]', '', (s or '').lower())
 
-TODAY = os.environ.get('TODAY') or __import__('datetime').date.today().isoformat()
 
-PRIORITY = {0: 'None', 1: 'Urgent', 2: 'High', 3: 'Medium', 4: 'Low'}
+def short(s, cap=100):
+    s = ' '.join((s or '').split())
+    return s if len(s) <= cap else s[:cap].rsplit(None, 1)[0] + '...'
 
-def pri_rank(n):
-    # Linear priority: 1=Urgent .. 4=Low, and 0 means 'no priority set'. Sorting
-    # on the raw value put unprioritized issues ABOVE Urgent ones; Your Tasks is
-    # capped, so that hid real work. 0 and null both rank last, matching
-    # linear-cli's issue_sort_key.
-    p = n.get('priority')
-    return p if p else 4
 
-def pct_str(prog):
-    # Linear project progress is 0..1; some milestone fields arrive already as percent.
-    if not isinstance(prog, (int, float)):
-        return None
-    if prog > 1.0:
-        return f'{round(prog)}%'
-    return f'{round(prog * 100)}%'
+def nodes(conn):
+    return (conn or {}).get('nodes') or []
 
-def capped(rendered, cap):
-    if len(rendered) <= cap:
-        return ', '.join(rendered)
-    return ', '.join(rendered[:cap]) + f', +{len(rendered) - cap} more'
 
-def fmt_issue_line(n, with_desc=False, with_project=False):
-    ident = n.get('identifier') or '?'
-    title = n.get('title') or ''
-    state = (n.get('state') or {}).get('name', '')
-    pri = PRIORITY.get(n.get('priority', 0), 'None')
-    labels = n.get('_other_labels') or []
-    assignee = n.get('assignee') or {}
-    who = assignee.get('displayName') or assignee.get('name') or ''
-    parts = [f'**{ident}**', f'({pri}, {state})']
-    if with_project:
-        pname = (n.get('project') or {}).get('name')
-        if pname:
-            parts.append(f'{{{pname}}}')
-    if labels:
-        parts.append('[' + ', '.join(labels) + ']')
-    if who:
-        parts.append(f'@{who}')
-    parts.append(f': {title}')
-    line = '- ' + ' '.join(parts)
-    if with_desc:
-        desc = n.get('description') or ''
-        if desc:
-            short = desc[:160].replace(chr(10), ' ')
-            if len(desc) > 160:
-                short += '...'
-            line += f'\n  > {short}'
-    return line
-
-try:
-    data = json.load(sys.stdin)
-    # GraphQL error / empty payload
-    if not data.get('data'):
-        err = data.get('errors')
-        if err:
-            print(f'Linear query failed: {err[0].get(\"message\", err)}')
-        else:
-            print('Linear query failed: empty response')
-        sys.exit(0)
-
-    team = data.get('data', {}).get('team') or {}
-
-    # -- Goals (Active initiatives) ----------------------------------------
-    inits = (data.get('data', {}).get('initiatives') or {}).get('nodes') or []
-    goals = [i for i in inits if (i.get('status') or '').lower() == 'active']
+def print_goals(data):
+    goals = [i for i in nodes(data.get('initiatives')) if (i.get('status') or '').lower() == 'active']
     goals.sort(key=lambda i: (i.get('sortOrder') if isinstance(i.get('sortOrder'), (int, float)) else 0,
                               i.get('targetDate') or '9999', i.get('name') or ''))
-    goal_of = {}
-    for rank, g in enumerate(goals, 1):
-        for gp in (g.get('projects') or {}).get('nodes') or []:
-            goal_of.setdefault(norm(gp.get('name')), rank)
-    # Always printed: even with no initiative, the day-goal line is the nudge
-    # to set one. Claude Code previews only the first 2 KB of hook output, so
-    # the brief is capped hard enough that the week and day lines below still
-    # land inside that preview.
+    # Always printed: even with no initiative, the day-goal line is the nudge to set one.
     print(f'## Goals ({len(goals)}, ranked)' if goals else '## Goals')
     if goals:
-        print('_Linear initiatives. Rank work by these: the task that moves goal 1 beats a higher-priority ticket that moves none. If what you are about to do advances no goal, say so before starting._')
-    print()
-    # One 900-character budget shared by every initiative, not 900 each: two
-    # full briefs would push the week and day lines past the preview.
-    brief_cap = 900 // max(len(goals), 1)
+        print('_Linear initiatives. Work that moves goal 1 comes first, ahead of ticket priority. If yours moves none, say so before starting._')
+    cap = min(300, GOAL_TEXT // max(len(goals), 1))
     for rank, g in enumerate(goals, 1):
-        gname = g.get('name') or 'unnamed'
-        td = ' · by ' + g['targetDate'] if g.get('targetDate') else ''
-        print(f'### {rank}. {gname}{td}')
-        # The newest initiative update, when under 36 hours old (capped to keep the 2 KB preview): on goal 1 that is the founder
-        # pulse rush/api posts every morning (PHNX-4624), the numbers the goal is judged by.
+        due = ''
+        if g.get('targetDate'):
+            due = f" · by {g['targetDate']}"
+            try:
+                left = (datetime.date.fromisoformat(g['targetDate']) - datetime.date.fromisoformat(TODAY)).days
+                due += f" ({left} day{'' if left == 1 else 's'} left)" if left >= 0 else ' (**overdue**)'
+            except ValueError:
+                pass
+        print(f"### {rank}. {g.get('name') or 'unnamed'}{due}")
+        # An update under 36 hours old is the numbers the goal is judged by, so it
+        # takes the place of the standing brief.
         upd = g.get('lastUpdate') or {}
         try:
             at = datetime.datetime.fromisoformat((upd.get('createdAt') or '').replace('Z', '+00:00'))
+            fresh = datetime.datetime.now(datetime.timezone.utc) - at <= datetime.timedelta(hours=36)
         except ValueError:
-            at = None
-        if at and datetime.datetime.now(datetime.timezone.utc) - at <= datetime.timedelta(hours=36):
-            lines = [l.strip() for l in (upd.get('body') or '').splitlines() if l.strip() and not l.startswith('**')]
-            if lines:
-                print(f'**Pulse ({at.date().isoformat()}):** ' + ' '.join(lines)[:300])
-        brief = (g.get('content') or g.get('description') or '').strip()
-        if len(brief) > brief_cap:
-            brief = brief[:brief_cap].rsplit(None, 1)[0] + '...'
-        if brief:
-            print(brief)
-        gps = [gp.get('name') for gp in (g.get('projects') or {}).get('nodes') or [] if gp.get('name')]
-        print('**Projects:** ' + (', '.join(gps) if gps else '_(none linked)_'))
-        print()
+            fresh = False
+        lines = [l.strip() for l in (upd.get('body') or '').splitlines() if l.strip() and not l.startswith('**')]
+        if fresh and lines:
+            print(f"**Pulse ({at.date().isoformat()}):** {short(' '.join(lines), cap)}")
+        else:
+            brief = short(g.get('content') or g.get('description'), cap)
+            if brief:
+                print(brief)
+    print()
 
-    def short(s, cap=100):
-        s = (s or '').replace(chr(10), ' ').strip()
-        return s if len(s) <= cap else s[:cap].rstrip() + '...'
 
+def print_week_and_day(data, cycle):
     # An unnamed cycle reads 'Cycle N' in Linear: that means no week goal set.
-    cycle = team.get('activeCycle')
-    week_name = ((cycle or {}).get('name') or '').strip()
+    week_name = (cycle.get('name') or '').strip()
     if week_name and not re.fullmatch(r'Cycle \d+', week_name):
         print(f'**This week (company):** {short(week_name)}')
 
-    viewer = data['data'].get('viewer') or {}
+    viewer = data.get('viewer') or {}
     human = viewer.get('displayName') or viewer.get('name') or 'you'
 
-    # The Weekly goal belongs to the active cycle: either it sits in that cycle
-    # or it is due inside it (due = cycle end date).
-    c_start = ((cycle or {}).get('startsAt') or '')[:10]
-    c_end = ((cycle or {}).get('endsAt') or '')[:10]
+    # The Weekly goal belongs to the active cycle: it sits in it or is due inside it.
+    start, end = (cycle.get('startsAt') or '')[:10], (cycle.get('endsAt') or '')[:10]
+
     def in_cycle(i):
         if (i.get('cycle') or {}).get('isActive'):
             return True
         due = i.get('dueDate') or ''
-        return bool(cycle and due and c_start <= due <= c_end)
-    week_goal = next((i for i in (data['data'].get('myWeekGoals') or {}).get('nodes') or [] if in_cycle(i)), None)
-    if week_goal:
-        print(f'**This week ({human}):** {short(week_goal.get(\"title\"))} ({week_goal.get(\"identifier\")})')
+        return bool(cycle and due and start <= due <= end)
 
-    day_goal = next(iter((data['data'].get('myDayGoal') or {}).get('nodes') or []), None)
-    if day_goal:
-        # Linear lists children newest first; show them in the order they were added.
-        todos = sorted((t for t in (day_goal.get('children') or {}).get('nodes') or []
-                        if (t.get('state') or {}).get('type') != 'canceled'),
-                       key=lambda t: int(re.sub(r'\D', '', t.get('identifier') or '') or 0))
-        done = sum(1 for t in todos if (t.get('state') or {}).get('type') == 'completed')
-        tally = f' · {done}/{len(todos)} done' if todos else ''
-        print(f'**Today ({human}):** {short(day_goal.get(\"title\"))} ({day_goal.get(\"identifier\")}){tally}')
-        TODO_CAP = 8
-        for t in todos[:TODO_CAP]:
-            box = 'x' if (t.get('state') or {}).get('type') == 'completed' else ' '
-            print(f'- [{box}] {t.get(\"identifier\")} {short(t.get(\"title\"), 80)}')
-        if len(todos) > TODO_CAP:
-            print(f'- _+{len(todos) - TODO_CAP} more to-dos_')
-    else:
-        print('No daily goal set for today — ask the owner or run \`linear goals set day\`')
+    week = next((i for i in nodes(data.get('myWeekGoals')) if in_cycle(i)), None)
+    if week:
+        due = week.get('dueDate') or ''
+        late = f' · **overdue**, was due {due}' if due and due < TODAY else ''
+        print(f"**This week ({human}):** {short(week.get('title'))} ({week.get('identifier')}){late}")
+
+    day = next(iter(nodes(data.get('myDayGoal'))), None)
+    if not day:
+        print('No daily goal set for today — ask the owner or run `linear goals set day`')
+        print()
+        return
+    # Linear lists children newest first; show them in the order they were added.
+    todos = sorted((t for t in nodes(day.get('children')) if (t.get('state') or {}).get('type') != 'canceled'),
+                   key=lambda t: int(re.sub(r'\D', '', t.get('identifier') or '') or 0))
+    done = sum(1 for t in todos if (t.get('state') or {}).get('type') == 'completed')
+    tally = f' · {done}/{len(todos)} done' if todos else ''
+    print(f"**Today ({human}):** {short(day.get('title'))} ({day.get('identifier')}){tally}")
+    for t in todos[:TODO_CAP]:
+        box = 'x' if (t.get('state') or {}).get('type') == 'completed' else ' '
+        print(f"- [{box}] {t.get('identifier')} {short(t.get('title'), 80)}")
+    if len(todos) > TODO_CAP:
+        print(f'- _+{len(todos) - TODO_CAP} more to-dos_')
     print()
 
-    # -- Team & Agents ----------------------------------------------------
-    users = (data.get('data', {}).get('users') or {}).get('nodes', [])
-    humans, agents = [], []
-    for u in users:
-        if not u.get('active', True):
-            continue
-        email = u.get('email') or ''
-        name = u.get('displayName') or u.get('name') or 'unknown'
-        if u.get('app'):
-            if email.endswith('@linear.linear.app') or name == 'linear':
-                continue
-            agents.append(name)
-        elif not u.get('guest'):
-            humans.append((name, email))
 
-    if humans or agents:
-        print('## Team & Agents')
-        if humans:
-            rows = [f'{n} ({e})' if e else n for n, e in sorted(humans, key=lambda x: x[0].lower())]
-            print(f'**Humans ({len(humans)}):** {capped(rows, 15)}')
-        if agents:
-            names = sorted(set(agents), key=str.lower)
-            print(f'**Agent members ({len(names)}, assignable):** {capped(names, 20)}')
-        print()
+def focus_project(team):
+    """The live project this directory belongs to, or ''. The recorded `agents projects`
+    link wins when it names a live project; a renamed board degrades to the name guess."""
+    live = [p.get('name') or '' for p in nodes(team.get('projects'))
+            if ((p.get('status') or {}).get('type') or '') not in ('completed', 'canceled')]
+    linked = [n for n in live if CWD_PROJECT and norm(n) == norm(CWD_PROJECT)]
+    if linked:
+        return linked[0]
+    hints = [norm(h) for h in HINTS if norm(h)]
+    exact = [n for n in live if norm(n) in hints]
+    near = [n for n in live for h in hints if norm(n) and len(h) >= 4 and (h in norm(n) or norm(n) in h)]
+    return next(iter(exact + near), '')
 
-    # -- Projects (all) + milestones + top open tickets -------------------
-    projects = (team.get('projects') or {}).get('nodes', [])
-    # Same rule as linear-cli's project_state: Linear's UI files Paused under
-    # the Planned category, so a status named Paused reads as paused.
-    for p in projects:
-        st = p.get('status') or {}
-        paused = (st.get('name') or '').strip().lower() == 'paused'
-        p['state'] = 'paused' if paused else (st.get('type') or p.get('state'))
-    # Drop finished projects; keep backlog/started/planned.
-    live_projects = [
-        p for p in projects
-        if (p.get('state') or '').lower() not in ('completed', 'canceled', 'cancelled')
-    ]
-    hint_norms = [norm(h) for h in HINTS if norm(h)]
 
-    def exact_match(p):
-        # The recorded link. Exact only: this is not a guess, so widening it
-        # could only add false matches.
-        return bool(CWD_PROJECT) and norm(p.get('name')) == norm(CWD_PROJECT)
+def print_tickets(team, cycle):
+    focus = focus_project(team)
 
-    def fuzzy_match(p):
-        pn = norm(p.get('name'))
-        if pn in hint_norms:
-            return True
-        for hn in hint_norms:
-            if len(hn) >= 4 and (hn in pn or pn in hn):
-                return True
-        return False
+    def here(n):
+        return not focus or norm((n.get('project') or {}).get('name')) == norm(focus)
 
-    # Prefer the recorded link, but only when it actually names a live project.
-    # A def carrying a name the board no longer uses must degrade to the guess,
-    # not to nothing — that was the fail-closed bug.
-    _matcher = exact_match if any(exact_match(p) for p in live_projects) else fuzzy_match
+    def free(n):
+        # A ticket assigned to another person is theirs, whoever it is delegated to.
+        return (n.get('assignee') or {}).get('isMe') is not False
 
-    def is_cwd_match(p):
-        return _matcher(p)
-
-    # cwd-matched project first, then the rest alphabetically.
-    focus = [p for p in live_projects if is_cwd_match(p)]
-    # Goal-linked projects next (by goal rank), then the rest alphabetically.
-    rest = sorted(
-        [p for p in live_projects if not is_cwd_match(p)],
-        key=lambda p: (goal_of.get(norm(p.get('name')), 99), (p.get('name') or '').lower()),
-    )
-    ordered = focus + rest
-
-    if ordered:
-        print(f'## Projects ({len(ordered)})')
-        # Depth goes to the project this cwd belongs to; the rest are one line
-        # each. Printing every project in full was ~13.8KB of injected context
-        # per session, most of it about work this session cannot touch.
-        if focus:
-            print(f'_Depth on **{focus[0].get(\"name\")}** (this working directory). Others are one line — \`linear tasks --project <name> --by-milestone\` for detail._')
-        else:
-            # Nothing claims this directory: fail OPEN to the old full listing.
-            # Collapsing every project here would leave a session with no board
-            # context at all, which is strictly worse than the pre-scoping brief.
-            print('_Each project: milestones, then top open tickets by priority. Full board: linear tasks --project <name> --by-milestone._')
-        print()
-        for p in ordered:
-            name = p.get('name') or 'unnamed'
-            pct = pct_str(p.get('progress')) or '?'
-            state = p.get('state') or ''
-            if state == 'paused':
-                state = 'paused, takes no new issues'
-            if goals and norm(name) in goal_of:
-                state += f' · goal {goal_of[norm(name)]}'
-            elif goals:
-                state += ' · not under a goal'
-            # \`focus and\` keeps the no-focus case on the full listing, matching
-            # the cycle section below — one rule, both sections.
-            if focus and not is_cwd_match(p):
-                # One-line roll-up: enough to know the project exists and roughly
-                # where it stands, without its milestones or ticket list.
-                n_open = len((p.get('issues') or {}).get('nodes', []))
-                open_s = f' · {n_open}+ open' if n_open else ''
-                print(f'- **{name}** — {pct} · {state}{open_s}')
-                continue
-            star = ' ★ this directory' if is_cwd_match(p) else ''
-            print(f'### {name}{star} — {pct} · {state}')
-
-            # Finished milestones are history, not direction: only open ones are
-            # shown, and a past target date is flagged rather than left to read
-            # as current. Linear reports milestone progress in percent (0-100),
-            # unlike project progress (0-1), so done means 100.
-            all_ms = (p.get('projectMilestones') or {}).get('nodes', [])
-            ms = [m for m in all_ms
-                  if not (isinstance(m.get('progress'), (int, float)) and m['progress'] >= 100)]
-            if ms:
-                # sortOrder ascending when present; else targetDate then name
-                def ms_key(m):
-                    so = m.get('sortOrder')
-                    if isinstance(so, (int, float)):
-                        return (0, so)
-                    td = m.get('targetDate') or '9999'
-                    return (1, td, m.get('name') or '')
-                ms_sorted = sorted(ms, key=ms_key)
-                print('**Milestones:**')
-                for m in ms_sorted:
-                    mpct = pct_str(m.get('progress'))
-                    mpct_s = f' · {mpct}' if mpct else ''
-                    td = f' by {m[\"targetDate\"]}' if m.get('targetDate') else ''
-                    late = ' · **overdue**' if m.get('targetDate') and m['targetDate'] < TODAY else ''
-                    print(f'- {m.get(\"name\", \"?\")}{td}{mpct_s}{late}')
-            elif all_ms:
-                print(f'**Milestones:** _(all {len(all_ms)} done)_')
-            else:
-                print('**Milestones:** _(none)_')
-
-            issues = (p.get('issues') or {}).get('nodes', [])
-            if issues:
-                issues = sorted(issues, key=pri_rank)
-                print(f'**Top open ({len(issues)}):**')
-                for n in issues:
-                    print(fmt_issue_line(n, with_desc=False))
-            else:
-                print('**Top open:** _(none)_')
-            print()
-    elif projects:
-        names = ', '.join(p.get('name', '?') for p in projects)
-        print(f'_No live projects to show (team projects: {names})._')
-        print()
+    mine = [n for n in nodes(team.get('myOpenIssues')) if free(n)]
+    more_pages = ((team.get('myOpenIssues') or {}).get('pageInfo') or {}).get('hasNextPage')
+    shown, label = [n for n in mine if here(n)], f'delegated to {SELF}'
+    elsewhere = len(mine) - len(shown)
+    if not shown:
+        conn = cycle.get('issues') or {}
+        shown = [n for n in nodes(conn) if here(n) and free(n) and not n.get('delegate')]
+        more_pages = (conn.get('pageInfo') or {}).get('hasNextPage')
+        label = 'in this cycle, not delegated'
+    where = f' in {focus}' if focus else ''
+    if not shown:
+        print(f'No open tickets for you{where} this cycle.')
     else:
-        print('_No projects on this Linear team._')
-        print()
+        # Linear priority: 1=Urgent .. 4=Low, and 0 means none set, which ranks last.
+        shown.sort(key=lambda n: n.get('priority') or 5)
+        total = f"{len(shown)}{'+' if more_pages else ''}"
+        print(f'### Top {min(TICKET_CAP, len(shown))} of {total} open{where} ({label})')
+        for n in shown[:TICKET_CAP]:
+            state = (n.get('state') or {}).get('name') or ''
+            pri = PRIORITY.get(n.get('priority'), 'No priority')
+            project = (n.get('project') or {}).get('name')
+            tag = f' {{{project}}}' if project and not focus else ''
+            print(f"- **{n.get('identifier') or '?'}** ({pri}, {state}){tag} {short(n.get('title'), 110)}")
+    if elsewhere:
+        print(f'- _+{elsewhere} delegated to you in other projects: `linear tasks --all --agent {SELF}`_')
+    print('More: `linear tasks` (queue), `linear tasks <ID>` (description), `linear tasks --project <name> --by-milestone` (milestones).')
 
-    # -- Active-sprint board (Your Tasks, then by project) ----------------
-    if not cycle:
-        print('No active sprint in Linear.')
+
+try:
+    payload = json.load(open(sys.argv[1]))
+    data = payload.get('data')
+    if not data:
+        err = payload.get('errors')
+        print(f"Linear query failed: {err[0].get('message', err) if err else 'empty response'}")
         sys.exit(0)
-
-    cycle_issues = cycle.get('issues') or {}
-    nodes = cycle_issues.get('nodes', [])
-    cycle_truncated = (cycle_issues.get('pageInfo') or {}).get('hasNextPage')
-    cycle_name = cycle.get('name') or 'Current Sprint'
-
-    if not nodes:
-        print(f'No open tasks in {cycle_name}.')
-        sys.exit(0)
-
-    # Group by Linear's native delegate — the only thing that owns an issue.
-    # SELF is a harness name ('claude'); Linear returns the roster spelling
-    # ('Claude'), so the match is case-insensitive. Labels confer no ownership,
-    # so every label an issue carries is shown as-is.
-    groups = {}
-    for n in nodes:
-        n['_other_labels'] = [l['name'] for l in (n.get('labels') or {}).get('nodes', [])]
-        dg = (n.get('delegate') or {}).get('name')
-        if dg:
-            groups.setdefault(dg, []).append(n)
-
-    for g in groups.values():
-        g.sort(key=pri_rank)
-
-    # Drop EVERY case-variant of your own name, not just the first. This map is
-    # only ever read as everyone else's lanes, so a straggler variant would show
-    # up there as a foreign agent.
-    for k in [k for k in groups if k.lower() == SELF.lower()]:
-        groups.pop(k)
-
-    cycle_count = f'{len(nodes)}+' if cycle_truncated else str(len(nodes))
-    print(f'## {cycle_name} — {cycle_count} open tasks')
-    print()
-
-    # Your Tasks comes from its own delegate-filtered query, not from the cycle
-    # page above: Linear caps that page, so picking your queue out of it showed
-    # whichever of your issues happened to land in the first page.
-    my_conn = team.get('myOpenIssues') or {}
-    mine = sorted(my_conn.get('nodes', []), key=pri_rank)
-    for n in mine:
-        n['_other_labels'] = [l['name'] for l in (n.get('labels') or {}).get('nodes', [])]
-    my_truncated = (my_conn.get('pageInfo') or {}).get('hasNextPage')
-
-    # When this cwd belongs to a project, promote that project's delegated work
-    # to \"Your Tasks\" and demote the rest to a one-line cross-project hint. The
-    # bug this fixes: an agent launched in one project's folder saw OTHER
-    # projects' tasks in its own queue and picked them up. No focus (cwd matched
-    # no live project) keeps the full cross-project queue, so nothing is hidden
-    # from a session that isn't in a project directory.
-    focus_norms = {norm(p.get('name')) for p in focus}
-    if focus_norms:
-        here_ids = set()
-        mine_here = []
-        for n in mine:
-            if norm((n.get('project') or {}).get('name')) in focus_norms:
-                mine_here.append(n)
-                here_ids.add(n.get('identifier'))
-        mine_elsewhere = [n for n in mine if n.get('identifier') not in here_ids]
-    else:
-        mine_here = mine
-        mine_elsewhere = []
-
-    # The '+' truncation marker tracks whether the SOURCE query was truncated
-    # (my_truncated), not the client-side project filter: a filtered page can
-    # still have focus-project issues on later pages, so keep '+' when the query
-    # was capped rather than claim a false-exact count.
-    scoped = bool(focus_norms)
-    where = f' in {focus[0].get(\"name\")}' if scoped else ''
-    elsewhere_hint = (f'- _+{len(mine_elsewhere)} more delegated to you in other '
-                      f'projects (see: linear tasks --all --agent {SELF})_') if mine_elsewhere else None
-
-    MY_CAP = 10
-    printed_ids = set()
-    if mine_here:
-        owner = (mine_here[0].get('delegate') or {}).get('name') or SELF
-        total = f'{len(mine_here)}+' if my_truncated else str(len(mine_here))
-        print(f'### Your Tasks (delegated to {owner}{where}) — {total}')
-        for n in mine_here[:MY_CAP]:
-            printed_ids.add(n.get('identifier'))
-            # In-project view: project name is redundant on every row. Unscoped:
-            # keep it, since the rows span projects.
-            print(fmt_issue_line(n, with_desc=True, with_project=not scoped))
-        # Remainder past the display cap. clamp to 0: once mine_here is the
-        # page filtered client-side to one project, it can be far below MY_CAP
-        # even while the SOURCE query was truncated (an agent with 100+ open
-        # issues team-wide, few in this project) — an unclamped subtraction then
-        # injected a garbled '_+-6+ more_'. When there is no real remainder the
-        # header's own '+' already signals the truncation, so drop the line.
-        more = max(0, len(mine_here) - MY_CAP)
-        if more:
-            suffix = f'{more}+' if my_truncated else str(more)
-            print(f'- _+{suffix} more delegated to you (see: linear tasks --agent {SELF})_')
-        if elsewhere_hint:
-            print(elsewhere_hint)
-        print()
-    elif mine_elsewhere:
-        # Nothing in this project, but you do own work elsewhere — say so, rather
-        # than \"none assigned\", which reads as an empty queue.
-        print(f'### Your Tasks (delegated to {SELF}{where}) — none here')
-        print(elsewhere_hint)
-        print()
-    else:
-        print(f'### Your Tasks (delegated to {SELF}) — none assigned')
-        print()
-
-    # Remaining cycle issues grouped by project (not by agent) — titles only
-    # so the project spine above stays the source of truth for open work.
-    by_project = {}
-    for n in nodes:
-        # Skip only what Your Tasks actually PRINTED. Skipping everything
-        # delegated to you would drop your own issues out of the brief entirely
-        # whenever they fell past the cap above — the two lists come from
-        # different queries, so their overlap is not guaranteed.
-        if n.get('identifier') in printed_ids:
-            continue
-        pname = (n.get('project') or {}).get('name') or 'No project'
-        by_project.setdefault(pname, []).append(n)
-
-    if by_project:
-        print('### Cycle by project')
-        focus_names = {(p.get('name') or '') for p in focus}
-
-        # Focus project first if present, then alpha
-        def proj_sort_key(name):
-            return (0, name.lower()) if name in focus_names else (1, name.lower())
-
-        # Same scoping rule as the Projects section above: the cwd's project is
-        # listed ticket by ticket, every other project collapses to a count.
-        # Measured before this: 5865 bytes, 54% of the whole injection, and most
-        # of it was cycle tickets for projects this session cannot act on.
-        rolled = []
-        for pname in sorted(by_project.keys(), key=proj_sort_key):
-            issues = sorted(by_project[pname], key=pri_rank)
-            if focus_names and pname not in focus_names:
-                rolled.append(f'{pname} {len(issues)}')
-                continue
-            # Cap per project in the cycle section to protect context
-            CAP = 12
-            shown = issues[:CAP]
-            more = len(issues) - len(shown)
-            print(f'**{pname}** — {len(issues)} open')
-            for n in shown:
-                print(fmt_issue_line(n, with_desc=False))
-            if more > 0:
-                print(f'- _+{more} more in cycle (see project section / linear tasks --project {pname})_')
-            print()
-        if rolled:
-            print('**Elsewhere in the cycle:** ' + ' · '.join(rolled) + ' open — \`linear tasks --project <name>\`')
-            print()
-
-    # Other-agent counts only (not full dump — agents already have project view).
-    # Your own bucket was popped out of the groups map above, so what is left is
-    # everyone else's delegated work. These counts are over the cycle page: say
-    # so when it was truncated rather than print a number that reads exact.
-    # Prefer the exact counts from the delegate-only sweep. It is marked COMPLETE
-    # only when every page came back, so a partial sweep falls back rather than
-    # printing a number that looks exact.
-    lanes_raw = [x for x in os.environ.get('LANES', '').split('|') if x]
-    note = ''
-    if lanes_raw and lanes_raw[-1] == 'COMPLETE':
-        tally = {}
-        for name in lanes_raw[:-1]:
-            if name.lower() != SELF.lower():
-                tally[name] = tally.get(name, 0) + 1
-    else:
-        tally = {name: len(v) for name, v in groups.items()}
-        if cycle_truncated:
-            note = f' (of the first {len(nodes)} cycle issues)'
-    other_agent_counts = [f'{name}={tally[name]}' for name in sorted(tally)]
-    if other_agent_counts:
-        print(f'### Other agent lanes{note}: {\", \".join(other_agent_counts)}')
-        print()
-
-    print('---')
-    if mine:
-        print('Pick the task that advances the top goal; ticket priority breaks ties. Projects above carry open milestones + work; cycle section is this sprint only.')
-    else:
-        print('Nothing is delegated to you. Pick work that advances the top goal from the Projects section, or claim from the cycle-by-project list.')
-
+    team = data.get('team') or {}
+    cycle = team.get('activeCycle') or {}
+    print_goals(data)
+    print_week_and_day(data, cycle)
+    print_tickets(team, cycle)
 except Exception as e:
     print(f'Linear query failed: {e}')
-" 2>&1
+PY

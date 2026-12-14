@@ -46,7 +46,7 @@ case "$*" in
     # and returns CREATION order, so the merged list is sorted on mergedAt after
     # the fact. Emit JSON, deliberately in the WRONG order (the older merge
     # first), so the assertion below proves the sort actually happens.
-    printf -- '[{"number":91,"title":"other landed thing in %s","mergedAt":"2026-08-01T00:00:00Z"},{"number":90,"title":"landed thing in %s","mergedAt":"2026-08-09T00:00:00Z"}]\n' "$here" "$here" ;;
+    printf -- '[{"number":91,"title":"other landed thing in %s","mergedAt":"2026-08-01T00:00:00Z"},{"number":92,"title":"chore(release): v9 of %s","mergedAt":"2026-08-10T00:00:00Z"},{"number":90,"title":"landed thing in %s","mergedAt":"2026-08-09T00:00:00Z"}]\n' "$here" "$here" "$here" ;;
   *)
     if [ "$here" = "secondrepo" ]; then
       printf -- '- #77 second-repo PR (feat-two)\n'
@@ -239,7 +239,8 @@ STUB
 chmod +x "$SANDBOX/bin/agents"
 
 out=$(run_hook "$REPO" "self0000-0000")
-check_contains "header names the project"        "$out" "In-flight in Wide Project"
+check_contains "header stays what agents-cli strips" "$out" "## In-flight in this repo (auto-injected)"
+check_contains "project is named under the header" "$out" "Project: Wide Project"
 check_contains "first repo PR listed"            "$out" "#12 fix the frobnicator"
 check_contains "SECOND repo PR listed"           "$out" "#77 second-repo PR"
 check_contains "multi-repo lines carry a label"  "$out" "[secondrepo]"
@@ -249,6 +250,7 @@ check_absent   "agent outside the project excluded" "$out" "outside0"
 # Recently-merged: what already landed, so an agent does not re-propose it.
 check_contains "merged section rendered"         "$out" "Recently merged"
 check_contains "merged PR listed"                "$out" "#90 landed thing"
+check_absent   "release PR left out of merged"   "$out" "#92"
 # gh returns creation order; #90 merged LATER than #91 and must therefore rank
 # first. Without the mergedAt sort the stub's own order (#91 first) survives,
 # and the section that exists to show "what just landed" leads with the older
@@ -260,6 +262,25 @@ if [ "$(printf '%s' "$merged_block" | grep -n '#9[01]' | head -1 | grep -c '#90'
 else
   echo "FAIL - merged list is not sorted by mergedAt (older merge ranked first)"; fail=1
 fi
+
+# --- 6b. installed layout: agents-cli puts the hook and its helpers in one folder
+FLAT="$SANDBOX/home/hooks"; mkdir -p "$FLAT"
+cp "$HOOK" "$HERE/../../lib/project-context.sh" "$HERE/../../lib/sort-merged-prs.py" "$FLAT/"
+out=$(printf '{"cwd": "%s"}' "$REPO" | bash "$FLAT/08-inject-repo-inflight.sh" 2>/dev/null)
+check_contains "flat install finds the merged sorter"   "$out" "#90 landed thing"
+check_contains "flat install finds the project helper"  "$out" "Project: Wide Project"
+
+# --- 6c. a def binding a repo and a folder inside it lists each PR once --------
+mkdir -p "$REPO/sub"
+cat > "$SANDBOX/bin/agents" <<STUB
+#!/usr/bin/env bash
+if [ "\$2" = "view" ]; then echo '{"name":"proj"}'; exit 0; fi
+if [ "\$2" = "list" ]; then echo '[{"name":"proj","root":"$REPO","repos":[{"path":"$REPO","subpath":"sub"}]}]'; exit 0; fi
+echo '[]'
+STUB
+out=$(run_hook "$REPO")
+check_contains "monorepo folder: PR listed once"  "$(printf '%s\n' "$out" | grep -c '#12 ')x" "1x"
+check_absent   "monorepo folder: no repo label"   "$out" "[repo]"
 
 # --- 7. no project def: the git repo stays the anchor, unlabelled -------------
 # Fail-open. Nothing about the widening may change a repo that no def claims.
