@@ -99,12 +99,13 @@ trap 'rm -rf "$tmp"' EXIT
 
 # A def may bind a repo and a folder inside it. Both answer `gh pr list` with the
 # same PRs, so probe each repository once; sessions below still match every root.
-pr_repos=""
+pr_repos="" seen=$'\n'
 while IFS= read -r r; do
   [ -n "$r" ] || continue
   common="$(git -C "$r" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
-  [ -n "$common" ] && r="$(dirname "$common")"
-  case $'\n'"$pr_repos" in *$'\n'"$r"$'\n'*) ;; *) pr_repos="${pr_repos}${r}"$'\n' ;; esac
+  case "$seen" in *$'\n'"${common:-$r}"$'\n'*) continue ;; esac
+  seen="${seen}${common:-$r}"$'\n'
+  pr_repos="${pr_repos}${r}"$'\n'
 done <<< "$roots"
 
 # Label each line with its repo only when the project spans more than one — on a

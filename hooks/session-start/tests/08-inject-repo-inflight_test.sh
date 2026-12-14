@@ -282,6 +282,19 @@ out=$(run_hook "$REPO")
 check_contains "monorepo folder: PR listed once"  "$(printf '%s\n' "$out" | grep -c '#12 ')x" "1x"
 check_absent   "monorepo folder: no repo label"   "$out" "[repo]"
 
+# --- 6d. a bound submodule is its own repository, not its parent's --------------
+git -C "$SECOND" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+git -C "$REPO" -c protocol.file.allow=always submodule add -q "$SECOND" "vendor/secondrepo" >/dev/null 2>&1
+cat > "$SANDBOX/bin/agents" <<STUB
+#!/usr/bin/env bash
+if [ "\$2" = "view" ]; then echo '{"name":"proj"}'; exit 0; fi
+if [ "\$2" = "list" ]; then echo '[{"name":"proj","root":"$REPO","repos":[{"path":"$REPO/vendor/secondrepo"}]}]'; exit 0; fi
+echo '[]'
+STUB
+out=$(run_hook "$REPO")
+check_contains "submodule: its own PRs listed"     "$out" "[secondrepo] #77 second-repo PR"
+check_contains "submodule: parent PRs listed once" "$(printf '%s\n' "$out" | grep -c '#12 ')x" "1x"
+
 # --- 7. no project def: the git repo stays the anchor, unlabelled -------------
 # Fail-open. Nothing about the widening may change a repo that no def claims.
 cat > "$SANDBOX/bin/agents" <<STUB

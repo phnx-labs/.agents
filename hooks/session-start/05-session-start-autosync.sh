@@ -4,8 +4,9 @@
 #
 # Three properties keep this safe to run on EVERY session start for every agent:
 #   1. THROTTLED    — at most once per AGENTS_AUTOSYNC_INTERVAL (default 4h). The
-#                     stamp is written before the sync runs, so parallel session
-#                     starts do not pile up; a failed sync retries after 15 min.
+#                     stamp is claimed under a lock before the sync runs, so
+#                     sessions opened together start one sync between them; a
+#                     failed sync retries after 15 min.
 #   2. NON-BLOCKING — the sync runs in its own process group (`set -m`) with HUP
 #                     ignored. Not `setsid`: macOS does not ship it.
 #   3. VISIBLE      — output goes to last-autosync.log, and a failed sync is named
@@ -30,19 +31,28 @@ log="${stamp}.log"
 now="$(date +%s)"
 
 if [ -s "$failed" ]; then
-  printf 'Config sync (`agents sync`) failed on this machine: %s. Log: %s\n' "$(cat "$failed")" "$log"
+  printf 'The last automatic config sync (`agents sync`) on this machine failed: %s. Log: %s\n' "$(cat "$failed")" "$log"
 fi
 
-if [ -f "$stamp" ]; then
+due() {
+  local last
   last="$(cat "$stamp" 2>/dev/null || echo 0)"
   case "$last" in (''|*[!0-9]*) last=0 ;; esac
-  if [ $(( now - last )) -lt "$interval" ]; then
-    exit 0
-  fi
-fi
+  [ $(( now - last )) -ge "$interval" ]
+}
+due || exit 0
 
 mkdir -p "$(dirname "$stamp")"
+lock="${stamp}.lock"
+if ! mkdir "$lock" 2>/dev/null; then
+  # Held for milliseconds, so an old one belongs to a hook that was killed.
+  find "$lock" -maxdepth 0 -mmin +1 -exec rmdir {} + 2>/dev/null || true
+  exit 0
+fi
+# Another session may have claimed the stamp between the check and the lock.
+if ! due; then rmdir "$lock"; exit 0; fi
 printf '%s' "$now" > "$stamp"
+rmdir "$lock"
 
 set -m
 (

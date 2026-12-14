@@ -10,7 +10,7 @@ fail=0
 check() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
 
 mkdir -p "$SANDBOX/bin"
-for c in bash cat date dirname mkdir rm sleep ps tr; do ln -s "$(command -v "$c")" "$SANDBOX/bin/$c"; done
+for c in bash cat date dirname mkdir rmdir find rm sleep ps tr; do ln -s "$(command -v "$c")" "$SANDBOX/bin/$c"; done
 cat > "$SANDBOX/bin/agents" <<'STUB'
 #!/usr/bin/env bash
 sleep 1
@@ -40,7 +40,7 @@ left=$(( $(cat "$STATE/last-autosync") + 14400 - $(date +%s) ))
 check "a failure retries in about 15 minutes" '[ "$left" -gt 850 ] && [ "$left" -le 900 ]'
 
 out="$(run_hook)"
-check "the next session names the failure" 'printf "%s" "$out" | grep -q "failed on this machine: exit 3"'
+check "the next session names the failure" 'printf "%s" "$out" | grep -q "on this machine failed: exit 3"'
 sleep 1.3
 check "and does not retry early" '[ "$(calls)" = 1 ]'
 
@@ -51,5 +51,16 @@ out="$(run_hook)"
 check "then it is silent" '[ -z "$out" ]'
 sleep 1.3
 check "and throttled for the full interval" '[ "$(calls)" = 2 ]'
+
+echo 0 > "$STATE/last-autosync"; : > "$SANDBOX/calls"
+for _ in 1 2 3 4 5 6 7 8; do run_hook >/dev/null & done; wait
+sleep 1.5
+check "eight sessions at once start one sync" '[ "$(calls)" = 1 ]'
+
+echo 0 > "$STATE/last-autosync"; mkdir "$STATE/last-autosync.lock"; touch -t 202001010000 "$STATE/last-autosync.lock"
+run_hook >/dev/null
+check "a lock left by a killed hook is cleared" '[ ! -e "$STATE/last-autosync.lock" ]'
+run_hook >/dev/null
+check "and the next session syncs" 'wait_for "[ \"\$(calls)\" = 2 ]"'
 
 exit "$fail"
