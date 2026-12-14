@@ -23,7 +23,7 @@ def main():
     if not VISUAL.search(command):
         return
     session = str(payload.get("session_id") or payload.get("sessionId") or os.getppid())
-    key = hashlib.sha1(session.encode()).hexdigest()
+    key = hashlib.sha256(session.encode()).hexdigest()
     directory = os.path.join(tempfile.gettempdir(), "agents-visual-readback-nudge")
     marker = os.path.join(directory, key)
     try:
