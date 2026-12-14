@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Advisory reminder before a visual artifact leaves the session; never blocks."""
+"""Advisory reminder, once per session, before a visual artifact leaves it; never blocks."""
 import hashlib
 import json
 import os
@@ -20,11 +20,10 @@ def main():
         return
     if not SHIP.search(command):
         return
-    match = VISUAL.search(command)
-    if not match:
+    if not VISUAL.search(command):
         return
     session = str(payload.get("session_id") or payload.get("sessionId") or os.getppid())
-    key = hashlib.sha1(f"{session}:{match.group(0)}".encode()).hexdigest()
+    key = hashlib.sha1(session.encode()).hexdigest()
     directory = os.path.join(tempfile.gettempdir(), "agents-visual-readback-nudge")
     marker = os.path.join(directory, key)
     try:

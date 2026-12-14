@@ -2,11 +2,21 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Session start adds less than half the text.** On one real machine the five injected blocks went from 16,275 to about 7,600 characters. The Linear brief keeps the ranked goals, the week and day goals and the top 5 tickets delegated to the agent in this project; the team roster, milestones, ticket descriptions and other projects move to `linear tasks`, which the brief names. It now marks an overdue weekly goal and skips tickets assigned to another person. "Credentials you can reach" names every secrets bundle instead of describing the first 40 and hiding the rest. "Investigate first" is one line, and the visual read-back reminder appears once per session instead of once per file.
+
 ### Removed
 
 - **Dead hooks and shadowed commands are gone.** `user-prompt-submit/02-expand-prompt-skill-refs.py` was never registered. `stop/check-outcome-backfill.py` lost its runner when routines were removed, and its table never had a row. `/plan`, `/learn` and `/teams` never ran in Claude, because same-named skills shadow them. `/finish`, `/insights`, `/prototype` and `/spec` had no uses in 60 days and repeated the namespaced skills in every session's listing; use `/sessions:finish`, `/sessions:insights`, `/design:prototype` and `/swarm:spec`.
 
 ### Fixed
+
+- **Session start shows what just merged.** `session-start/08-inject-repo-inflight.sh` looked for its helpers in `../lib`, but agents-cli installs hooks and helpers in one folder, so the "Recently merged" list and the multi-repo project scope never worked outside this repo. It now finds them in both places, asks each repository once when a project binds a folder inside it, and leaves release PRs out of the merged list.
+
+- **Two hook tests no longer write to the owner's keychain.** `10-inject-credentials-catalog_test.sh` and `credential-ask-nudge_test.sh` ran the real `secrets create` and `secrets add` against a sandboxed `HOME`, which macOS ignores, so they left a fake `stripe.com` bundle (placeholder keys) and an empty `linear.app` in the real store. They now use PATH stubs. If you ran them on a Mac, check for those two bundles.
+
+- **Session-start config sync runs on macOS.** `session-start/05-session-start-autosync.sh` launched `agents sync` through `setsid`, which macOS does not ship, discarded the error, and had already stamped the attempt, so on a Mac without it the sync never started and nothing said so. It now detaches with bash job control, writes output to `~/.agents/.cache/state/last-autosync.log`, retries a failed sync after 15 minutes instead of 4 hours, and names the failure at session start until a sync succeeds.
 
 - **Instructions no longer point at things that do not exist.** `agents output`, `agents cost`, `agents notify`, `agents profiles login`, `agents pty`, `agents projects for-cwd`, `linear issue`, `agents cli install` (now `agents clis install`), the `~/.agents-system/` path, a `rabbit-hole` subagent, a `docs` skill, a "/plan open-on-Mac transport", a top-level `/recover` and a section of `foundations` that was removed. Claude-facing hook and critic text no longer names Codex's `view_image` tool. Found by the 2026-12-08 instruction audit.
 

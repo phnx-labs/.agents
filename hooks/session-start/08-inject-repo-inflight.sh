@@ -62,9 +62,13 @@ fi
 # `agents-cli` was blind to open PRs on `agents-cli-web` and `.agents-system`,
 # which is exactly the duplicate-work this hook exists to prevent. The git repo
 # stays the fallback anchor when no def claims the cwd.
-LIBDIR="$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")")")/lib"
-LIB="$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")")")/lib/project-context.sh"
-scope_label="this repo"
+#
+# The helpers sit in ../lib in the repo, and beside this script in a version home,
+# where agents-cli installs hooks flat.
+LIBDIR="$(dirname "$(realpath "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")")"
+[ -f "$LIBDIR/project-context.sh" ] || LIBDIR="$(dirname "$LIBDIR")/lib"
+LIB="$LIBDIR/project-context.sh"
+project=""
 roots="$repo"
 if [ -f "$LIB" ]; then
   # shellcheck source=/dev/null
@@ -79,7 +83,7 @@ if [ -f "$LIB" ]; then
     done <<< "$PROJECT_ROOTS"
     if [ -n "$present" ]; then
       roots="$(printf '%s' "$present")"
-      scope_label="${PROJECT_NAME:-$PROJECT_DEF_NAME}"
+      project="${PROJECT_NAME:-$PROJECT_DEF_NAME}"
     fi
   fi
 fi
@@ -93,11 +97,21 @@ tmp="$(mktemp -d 2>/dev/null || true)"
 [ -z "$tmp" ] && exit 0
 trap 'rm -rf "$tmp"' EXIT
 
+# A def may bind a repo and a folder inside it. Both answer `gh pr list` with the
+# same PRs, so probe each repository once; sessions below still match every root.
+pr_repos=""
+while IFS= read -r r; do
+  [ -n "$r" ] || continue
+  common="$(git -C "$r" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+  [ -n "$common" ] && r="$(dirname "$common")"
+  case $'\n'"$pr_repos" in *$'\n'"$r"$'\n'*) ;; *) pr_repos="${pr_repos}${r}"$'\n' ;; esac
+done <<< "$roots"
+
 # Label each line with its repo only when the project spans more than one — on a
 # single-repo project the prefix is pure noise. `gh pr list --json` has no
 # `repository` field, so the label comes from the path we are already iterating.
 multi_repo=0
-[ "$(printf '%s\n' "$roots" | grep -c .)" -gt 1 ] && multi_repo=1
+[ "$(printf '%s' "$pr_repos" | grep -c .)" -gt 1 ] && multi_repo=1
 
 # One probe per repo, run with the repo as cwd so `gh` resolves its own origin.
 # `-R <path>` does NOT work: that flag takes an owner/repo slug.
@@ -142,7 +156,7 @@ probe_prs() { # $1 state, $2 limit, $3 template, $4 fields, $5 outfile
     i=$((i + 1))
     probe_one "$r" "$state" "$limit" "$template" "$fields" "${outfile}.part.$i" &
     parts="$parts ${outfile}.part.$i"
-  done <<< "$roots"
+  done <<< "$pr_repos"
   wait
   if [ -n "$parts" ]; then
     # shellcheck disable=SC2086
@@ -156,8 +170,8 @@ probe_prs() { # $1 state, $2 limit, $3 template, $4 fields, $5 outfile
 
 if command -v gh >/dev/null 2>&1; then
   probe_prs open 10 \
-    '{{range .}}- #{{.number}} {{if .isDraft}}[draft] {{end}}{{.title}} ({{.headRefName}}){{"\n"}}{{end}}' \
-    number,title,headRefName,isDraft "$tmp/prs" 2>/dev/null &
+    '{{range .}}- #{{.number}} {{if .isDraft}}[draft] {{end}}{{.title}}{{"\n"}}{{end}}' \
+    number,title,isDraft "$tmp/prs" 2>/dev/null &
   # What just LANDED. An agent that cannot see the last few merges re-proposes
   # work already on main, or "fixes" something a newer commit deliberately
   # superseded — the regression this fleet hits most. Capped tight: this is
@@ -274,12 +288,12 @@ render_capped() {
   return 0
 }
 
-echo "## In-flight in ${scope_label} (auto-injected)"
-echo
-echo "Work that already exists here. Before opening a PR, spawning agents, or"
-echo "adopting a task: don't duplicate an open PR's scope, don't take over"
-echo "a live session's surface without checking what it is doing, and don't"
-echo "re-propose something the recent merges already landed."
+# agents-cli strips this block from transcripts by its exact header, so the
+# project name goes on the next line.
+echo "## In-flight in this repo (auto-injected)"
+[ -n "$project" ] && echo "Project: $project"
+echo "Check before you open a PR, spawn agents or take a task: don't duplicate an"
+echo "open PR, take over a live session's work, or redo what just merged."
 if [ -n "$prs" ]; then
   echo
   echo "Open PRs:"
@@ -287,7 +301,7 @@ if [ -n "$prs" ]; then
 fi
 if [ -n "$merged" ]; then
   echo
-  echo "Recently merged (check before re-proposing):"
+  echo "Recently merged:"
   render_capped "$merged" 8 "recently merged (gh pr list --state merged)"
 fi
 if [ -n "$sessions" ]; then
