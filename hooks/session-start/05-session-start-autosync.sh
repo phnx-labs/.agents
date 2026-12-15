@@ -58,7 +58,8 @@ set -m
 (
   trap '' HUP
   rc=0
-  agents sync --yes || rc=$?
+  # From a project folder, sync copies that project's plugins into every agent.
+  { cd "$HOME" && agents sync --yes; } || rc=$?
   if [ "$rc" -eq 0 ]; then
     rm -f "$failed"
   else

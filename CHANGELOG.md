@@ -12,6 +12,8 @@
 
 ### Fixed
 
+- **The automatic config sync no longer copies a project's plugins into every installed agent.** `session-start/05-session-start-autosync.sh` ran `agents sync` in the session's folder, so a session opened in a repo with its own `.agents/plugins` installed them into every agent version and account. On one Mac a 1.5 GB plugin folder became 25 copies (38.5 GB) and filled the disk. The hook now runs the sync from the home folder. To install a project's plugins, run `agents sync` in that project.
+
 - **Session start shows what just merged.** `session-start/08-inject-repo-inflight.sh` looked for its helpers in `../lib`, but agents-cli installs hooks and helpers in one folder, so the "Recently merged" list and the multi-repo project scope never worked outside this repo. It now finds them in both places, asks each repository once when a project binds a folder inside it, and leaves release PRs out of the merged list. Open PR lines no longer carry the branch name.
 
 - **Two hook tests no longer write to the owner's keychain.** `10-inject-credentials-catalog_test.sh` and `credential-ask-nudge_test.sh` ran the real `secrets create` and `secrets add` against a sandboxed `SECRETS_HOME`, which the `secrets` CLI no longer reads, so they left a fake `stripe.com` bundle (placeholder keys) and an empty `linear.app` in the real store. They now use PATH stubs. If you ran them on a Mac, check for those two bundles.
