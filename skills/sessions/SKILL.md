@@ -10,6 +10,20 @@ user-invocable: true
 
 Search and browse agent conversation transcripts. This skill teaches you how to use the `sessions` CLI effectively.
 
+## Start with `sessions -l`
+
+Before searching or reading a transcript, run `sessions -l` (`--long`). It prints one
+entry per session: its state (working, needs you, ended), title, first and latest typed
+message, the agent's last reply and the files it made, all from the index without
+opening a transcript. Most questions about what a session did end there; open the
+transcript only for the one entry that needs it.
+
+```bash
+sessions -l --since 1d                 # what ran today, here
+sessions -l --since 3d --agent codex   # one harness
+sessions -l --since 1d --host zion     # another machine's sessions
+```
+
 ## Basic Usage
 
 ```bash
