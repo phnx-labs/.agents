@@ -16,7 +16,7 @@ target, ask for the task. A board sweep belongs to `work:loop triage`.
 Start with `sessions -l --since 1d` (with `--host <device>` for the machines that
 may hold the work): one entry per session with its state, title, latest message and
 the files it made, so a session already on this task shows before anything else.
-Then, before planning or spawning, search relevant open PRs,Before planning or spawning, search relevant open PRs, tracker tickets, recent
+Then, before planning or spawning, search relevant open PRs, tracker tickets, recent
 changes, and active sessions. Read matches and ownership; coordinate with an
 existing executor rather than launch duplicate work. Reuse repository context
 already established in the session. An unavailable lookup is an unknown.
