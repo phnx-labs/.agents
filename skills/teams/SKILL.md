@@ -2,11 +2,20 @@
 name: teams
 description: "Organize AI coding agents into teams that collaborate on a shared task. Create teams, add teammates, start them, monitor progress, and collect results. Use this skill when you need parallel agent execution. For single-agent dispatch, use `agents run` instead."
 argument-hint: "[create|add|start|status|disband]"
-allowed-tools: Bash(agents teams*), Bash(agents run*), Bash(agents view*), Read(*), Grep(*), Glob(*), WebSearch(*), WebFetch(*)
+allowed-tools: Bash(agents teams*), Bash(sessions*), Bash(agents run*), Bash(agents view*), Read(*), Grep(*), Glob(*), WebSearch(*), WebFetch(*)
 user-invocable: true
 ---
 
 # Teams Skill
+
+## Start with `sessions -l`
+
+Before creating a team, run `sessions -l --since 1d` (add `--host <device>` for
+each machine that may already be working on it). It shows every recent session's
+state, title, latest message and the files it made, so you can see whether another
+agent already owns the task and reuse its work rather than spawning a duplicate.
+Re-run it while the team works to check each teammate's progress beside `agents
+teams status`.
 
 ## Build the roster from what is installed
 
