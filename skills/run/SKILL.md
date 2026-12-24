@@ -256,7 +256,8 @@ A different axis from cloud: `agents run --device <name>` runs the agent on one 
 agents run claude "profile this build" --device gpu-box   # run there, follow live
 agents run kimi "..." --device gpu-box --no-follow        # detach
 
-agents devices ps              # list dispatched runs
+agents events logs             # list dispatched runs and their status
+agents ps stop <id>            # stop a detached run by the id it printed
 ```
 
 Device-dispatch run stdout has no replacement in `sessions tail` or `agents events`. `sessions tail <id>` follows a Claude/Codex session transcript; `agents events --include runs` lists dispatched-run outcomes. Neither prints a run's output. See `agents devices --help`.
