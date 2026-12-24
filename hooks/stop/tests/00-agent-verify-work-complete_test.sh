@@ -1089,29 +1089,28 @@ rc=$(FAKE_GH_STATE=OPEN run_hook "$TCAPL" "CI is green, waiting for the reviewer
 check "identical-state: unchanged state after 2 fires is capped (passes)" "$rc" "0"
 export VERIFY_WORK_STATE_DB="$SANDBOX/verify-work-state.db"
 
-# --- verdict in the session record -------------------------------------------
-# Every evaluated stop merges {state, gaps, at} into the session record that
-# session-start wrote at ~/.agents/.cache/state/sessions/<agent_pid>.json.
-# A parent script (not `sh -c`, which the hook would unwrap) stands in for the
-# agent: it seeds the record under its own pid and spawns the hook.
+# --- verdict in the turn record ----------------------------------------------
+# Every evaluated stop merges {state, gaps, at} into the session's turn record,
+# ~/.agents/.cache/state/turns/<session_id>.json, and never into the pid record
+# session-start wrote at sessions/<agent_pid>.json. A parent script (not `sh -c`,
+# which the hook would unwrap) stands in for the agent: it seeds its pid record
+# and, for a verdict seed, the turn record, then spawns the hook.
 VHOME="$SANDBOX/verdict-home"
 VSESS="$VHOME/.agents/.cache/state/sessions"
-mkdir -p "$VSESS"
+VTURNS="$VHOME/.agents/.cache/state/turns"
+mkdir -p "$VSESS" "$VTURNS"
 cat > "$SANDBOX/agent-parent.sh" <<'PARENT'
 #!/usr/bin/env bash
-# $1 hook, $2 payload file, $3 seed: record | other | missing | <verdict json>
-rec="$HOME/.agents/.cache/state/sessions/$$.json"
+# $1 hook, $2 payload file, $3 seed: record | <verdict json>
 sid=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["session_id"])' "$2")
+printf '{"session_id":"%s","cwd":"/w","pid":%d,"ts":1}' "$sid" $$ > "$HOME/.agents/.cache/state/sessions/$$.json"
 case "$3" in
-  missing) ;;
-  record)  printf '{"session_id":"%s","cwd":"/w","pid":%d,"ts":1}' "$sid" $$ > "$rec" ;;
-  other)   printf '{"session_id":"other-session","cwd":"/w","pid":%d,"ts":1}' $$ > "$rec" ;;
-  *)       printf '{"session_id":"%s","cwd":"/w","pid":%d,"ts":1,"verdict":%s}' "$sid" $$ "$3" > "$rec" ;;
+  record) rm -f "$HOME/.agents/.cache/state/turns/$sid.json" ;;
+  *)      printf '{"session_id":"%s","verdict":%s}' "$sid" "$3" > "$HOME/.agents/.cache/state/turns/$sid.json" ;;
 esac
 bash "$1" < "$2" >/dev/null 2>&1
-echo "$rec"
 PARENT
-run_verdict() {   # $1 transcript, $2 last message, $3 stop_hook_active, $4 seed -> prints record path
+run_verdict() {   # $1 transcript, $2 last message, $3 stop_hook_active, $4 seed -> prints the turn record path
   python3 - "$1" "$2" "$3" <<'PY' > "$SANDBOX/verdict-payload.json"
 import hashlib, json, os, sys
 fixture_id = "fixture-" + hashlib.sha256(sys.argv[1].encode()).hexdigest()[:16]
@@ -1120,6 +1119,7 @@ print(json.dumps({"session_id": fixture_id, "launch_id": fixture_id, "agent": "c
     "last_assistant_message": sys.argv[2], "stop_hook_active": sys.argv[3] == "true"}))
 PY
   HOME="$VHOME" bash "$SANDBOX/agent-parent.sh" "$HOOK" "$SANDBOX/verdict-payload.json" "$4"
+  echo "$VTURNS/$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["session_id"])' "$SANDBOX/verdict-payload.json").json"
 }
 vfield() {   # $1 record, $2 python expression over r
   python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$1" "$2" 2>/dev/null
@@ -1130,10 +1130,8 @@ export VERIFY_WORK_STATE_DB="$SANDBOX/verdict-state.db"
 R=$(run_verdict "$(mk_tasks one-remaining)" "Wiring is next." false record)
 check "verdict open on a blocked stop" "$(vfield "$R" 'r["verdict"]["state"]')" "open"
 check "verdict gaps name the blocking check" "$(vfield "$R" 'r["verdict"]["gaps"]')" "['keep-moving']"
-check "verdict keeps the record's other fields" "$(vfield "$R" '(r["cwd"], r["ts"])')" "('/w', 1)"
 check "verdict at is epoch ms" "$(vfield "$R" 'r["verdict"]["at"] > 10**12')" "True"
-turn_of() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["session_id"])' "$SANDBOX/verdict-payload.json"; }
-check "verdict reaches the session's turn record" "$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1])); p=json.load(open(sys.argv[2])); print(t["verdict"] == p["verdict"])' "$VHOME/.agents/.cache/state/turns/$(turn_of).json" "$R")" "True"
+check "the pid record gets no verdict" "$(for f in "$VSESS"/*.json; do vfield "$f" 'sorted(r)'; done | sort -u)" "['cwd', 'pid', 'session_id', 'ts']"
 
 # V1b. open: an owned PR still open blocks; the gap is open-pr.
 R=$(FAKE_GH_STATE=OPEN run_verdict "$(mk_transcript create)" "Opened the PR." false record)
@@ -1152,14 +1150,6 @@ check "verdict unchecked when no delivery ran" "$(vfield "$R" '(r["verdict"]["st
 R=$(run_verdict "$(mk_tasks one-remaining)" "Wiring is next." true '{"state":"open","gaps":["keep-moving"],"at":5}')
 check "retry keeps the existing verdict" "$(vfield "$R" 'r["verdict"]')" "{'state': 'open', 'gaps': ['keep-moving'], 'at': 5}"
 
-# V5. No record: the hook never creates one.
-R=$(run_verdict "$(mk_tasks one-remaining)" "Wiring is next." false missing)
-[ -e "$R" ] && { echo "FAIL - verdict created a missing session record"; fail=1; } || echo "ok   - missing session record stays missing"
-check "a missing pid record still leaves the turn verdict" "$(vfield "$VHOME/.agents/.cache/state/turns/$(turn_of).json" 'r["verdict"]["state"]')" "open"
-
-# V6. A record naming another session (a reused pid) is left alone.
-R=$(run_verdict "$TSHORT" "The config looks valid." false other)
-check "another session's record gets no verdict" "$(vfield "$R" '"verdict" in r')" "False"
 export VERIFY_WORK_STATE_DB="$SANDBOX/verify-work-state.db"
 
 check "the real turns directory is untouched" "$(ls "$REAL_TURNS" 2>/dev/null | sort | sha256sum)" "$turns_before"

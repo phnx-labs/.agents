@@ -7,8 +7,7 @@ turns/<session_id>.json is the turn record: the Stop hooks' verdicts on the sess
 last turn (stop/verify-work-state.py's `verdict`, stop/08-stop-judge.py's `turnVerdict`).
 It is keyed on the harness session id, so a verdict outlives the process: a resume,
 reload or crash starts a new pid, and the turn it ended on still stands until the owner
-writes again (agents-cli `readSessionVerdicts`). Both publishers still merge the same
-fields into the pid record for agents-cli releases that read them there.
+writes again (agents-cli `readSessionVerdicts`).
 """
 from __future__ import annotations
 
@@ -142,28 +141,3 @@ def atomic_write_json(path: str, obj: object) -> bool:
         return True
     except Exception:
         return False
-
-
-def merge_fields(agent_pid: int, session_id: str, fields: dict) -> bool:
-    """Merge `fields` into this session's existing record, keeping every other
-    field. Never creates a record: session-start owns creation and its
-    process-view check. A record naming another session (a reused pid, or a
-    sandbox sharing HOME) is not ours and is left alone."""
-    path = record_path(agent_pid)
-    try:
-        lock = open(path + ".lock", "a")
-    except Exception:
-        return False
-    with lock:
-        # Two Stop hooks (the done-check, the turn judge) merge into one record moments apart.
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            with open(path) as f:
-                record = json.load(f)
-        except Exception:
-            return False
-        if not isinstance(record, dict) or not session_id or record.get("session_id") != session_id:
-            return False
-        record.update(fields)
-        atomic_write_json(path, record)
-        return True

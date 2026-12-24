@@ -63,8 +63,8 @@ hooks/<event-name>/<hook-file>.{sh,py}
   record `~/.agents/.cache/state/sessions/<pid>.json`: its key (`unwrap_hook_shell`),
   path, atomic write, and `started_own_session` (whether an ancestor is an agent that
   already reported its own SessionStart, where the identity hook's by-pid walk stops).
-  `session-start/04-session-identity.sh` creates it;
-  `stop/verify-work-state.py` merges the Stop `verdict` into it and never creates one.
+  `session-start/04-session-identity.sh` creates it. The Stop verdicts go only in the
+  turn record `turns/<session_id>.json` (`merge_turn`).
   `model_call.py` is the one way a hook asks a model: `claude -p` with no tools, no
   user settings (so no hook re-enters), the prompt on stdin, the `auth` secrets bundle,
   and a process-group kill at the deadline; `stop/08-stop-judge.py` and

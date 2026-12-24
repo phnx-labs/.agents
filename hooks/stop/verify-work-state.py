@@ -630,10 +630,9 @@ def verdict_of(triples: list[tuple[str, str, str]]) -> dict[str, Any]:
     return {"state": state, "gaps": gaps, "at": _now_ms()}
 
 
-def publish_verdict(payload: dict[str, Any], agent_pid: int, triples: list[tuple[str, str, str]]) -> bool:
-    """Merge the verdict into the session's turn record, which survives a resume, and
-    into the pid record session-start wrote for this agent, which older agents-cli
-    releases read, so the owner's surfaces see what only the agent saw before."""
+def publish_verdict(payload: dict[str, Any], triples: list[tuple[str, str, str]]) -> bool:
+    """Merge the verdict into the session's turn record, which survives a resume, so the
+    owner's surfaces see what only the agent saw before."""
     if not triples:
         return False
     try:
@@ -645,10 +644,7 @@ def publish_verdict(payload: dict[str, Any], agent_pid: int, triples: list[tuple
 
         session_id = str(payload.get("session_id") or "")
         verdict = verdict_of(triples)
-        turn = session_record.merge_turn(session_id, {"verdict": verdict})
-        pid = session_record.unwrap_hook_shell(agent_pid)
-        session_record.merge_fields(pid, session_id, {"verdict": verdict})
-        return turn
+        return session_record.merge_turn(session_id, {"verdict": verdict})
     except Exception:
         return False
 
@@ -681,19 +677,15 @@ def main() -> int:
                 raise ValueError("record-check requires check, outcome, and reason")
             result = record_check(payload, default_db_path(), sys.argv[2], sys.argv[3], sys.argv[4])
         elif action == "record-checks":
-            # [--agent-pid <pid>] then each remaining argv is "check:outcome:reason"
+            # each argv is "check:outcome:reason"
             specs = sys.argv[2:]
-            agent_pid = 0
-            if specs[:1] == ["--agent-pid"] and len(specs) > 1:
-                agent_pid = int(specs[1]) if specs[1].isdigit() else 0
-                specs = specs[2:]
             triples = []
             for spec in specs:
                 parts = spec.split(":")
                 if len(parts) != 3:
                     raise ValueError("check spec must be check:outcome:reason")
                 triples.append((parts[0], parts[1], parts[2]))
-            published = publish_verdict(payload, agent_pid, triples) if agent_pid else False
+            published = publish_verdict(payload, triples)
             result = record_checks(payload, default_db_path(), triples)
             result["verdict_published"] = published
         else:
