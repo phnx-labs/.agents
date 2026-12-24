@@ -140,7 +140,6 @@ Controls which installed version/account gets the work.
 
 ```bash
 agents run opencode "..." --strategy balanced
-agents run codex "..." -b                  # shortcut for --strategy balanced
 
 # Select a named account (`#name` is the taught selector; `--account` is the flag form)
 agents run claude#work "..."
@@ -306,7 +305,6 @@ widens the pool past worker marks while still excluding personal devices.
 | `--timeout 30m` | Kill after duration |
 | `--session-id <id>` | Resume conversation (Claude) |
 | `--fallback codex,antigravity` | Rate-limit fallback chain |
-| `-b, --balanced` | Shortcut for `--strategy balanced` |
 | `--strategy pinned\|available\|balanced` | Version selection |
 | `--device <name>` | Run on a specific registered host/device |
 | `--device auto` | Let the CLI pick a reachable fleet box |
