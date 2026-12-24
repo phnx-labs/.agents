@@ -65,7 +65,7 @@ hooks:
     # handed back, nothing armed to wake the agent) it exits 2 once per owner
     # request with the step on stderr. Every other path exits 0, errors included.
     # Records codes, counts, latency and a sha256 of the message (no text), and
-    # merges whose move it is (`turnVerdict`) into the owner-only session record
+    # merges whose move it is (`turnVerdict`) into the session's owner-only turn record
     # for the agents-cli card.
     events:
       - Stop
