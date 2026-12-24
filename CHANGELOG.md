@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- **The `run` skill no longer names `agents devices ps`.** agents-cli removed it (PHNX-4818); dispatched runs are listed by `agents events logs` and stopped with `agents ps stop <id>`.
 - **The automatic config sync no longer copies a project's plugins into every installed agent.** `session-start/05-session-start-autosync.sh` ran `agents sync` in the session's folder, so a session opened in a repo with its own `.agents/plugins` installed them into every agent version and account. On one Mac a 1.5 GB plugin folder became 25 copies (38.5 GB) and filled the disk. The hook now runs the sync from the home folder. To install a project's plugins, run `agents sync` in that project.
 
 - **Session start shows what just merged.** `session-start/08-inject-repo-inflight.sh` looked for its helpers in `../lib`, but agents-cli installs hooks and helpers in one folder, so the "Recently merged" list and the multi-repo project scope never worked outside this repo. It now finds them in both places, asks each repository once when a project binds a folder inside it, and leaves release PRs out of the merged list. Open PR lines no longer carry the branch name.
