@@ -26,7 +26,7 @@ State (see hooks/AGENTS.md "Hook-owned session state"):
 No message text, prompt, quote, or credential is stored in the database: a row
 holds codes, counts, latency, and a sha256 of the final message for later
 joining. The turn verdict carries the ask's own sentence and choices, because
-the card shows them; it lives in the disposable session record beside the
+the card shows them; it lives in the disposable turn record beside the
 done-check verdict and is replaced at the next stop.
 
 The same call judges the session's goal (`turnVerdict.goal`: met, partly, not_met
@@ -520,14 +520,11 @@ def turn_verdict(items: list[dict], background_live: bool) -> dict:
     return {"kind": "done", "quote": "", "choices": []}
 
 
-def publish_turn_verdict(agent_pid: int, session_id: str, verdict: dict) -> None:
-    """Merge into the session's turn record, which survives a resume, and into the agent's
-    pid record, which older agents-cli releases read; merge_fields refuses one naming
-    another session."""
+def publish_turn_verdict(session_id: str, verdict: dict) -> None:
+    """Merge into the session's turn record, which survives a resume."""
     import session_record  # beside this script in a version home, ../lib in the repo
 
     session_record.merge_turn(session_id, {"turnVerdict": verdict})
-    session_record.merge_fields(agent_pid, session_id, {"turnVerdict": verdict})
 
 
 # --- record -----------------------------------------------------------------
@@ -653,7 +650,7 @@ def judge_stop(payload: dict) -> str | None:
     if goal and source:
         turn["goal"] = goal
     try:  # before the row, so a reader that waits for the row sees the verdict too
-        publish_turn_verdict(int(payload["_agent_pid"]), payload["session_id"],
+        publish_turn_verdict(payload["session_id"],
                              {**turn, "at": int(time.time() * 1000), "sha256": final_sha})
     except Exception:  # noqa: BLE001 — a home without session_record still records the row
         pass
@@ -723,11 +720,6 @@ def main() -> int:
     if (not isinstance(final, str) or not final.strip() or not payload.get("session_id")
             or not payload.get("transcript_path")):
         return 0
-    try:  # a home without session_record still judges and records its row
-        import session_record  # beside this script in a version home, ../lib in the repo
-        payload["_agent_pid"] = session_record.unwrap_hook_shell(os.getppid())
-    except ImportError:
-        pass
     message = judge_stop(payload)
     if message:
         sys.stderr.write(message + "\n")

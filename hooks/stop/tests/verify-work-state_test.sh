@@ -248,10 +248,17 @@ check "unknown schema version leaves the stamp alone" \
 
 BATCH_DB="$SANDBOX/batch.db"
 export VERIFY_WORK_STATE_DB="$BATCH_DB"
+# A batch publishes the stop's verdict to the session's turn record; keep it in the sandbox.
+REAL_HOME="$HOME"; export HOME="$SANDBOX/home"
 printf '%s' "$prompt" | python3 "$STATE" record-prompt >/dev/null
 
 out=$(printf '%s' "$prompt" | python3 "$STATE" record-checks \
   "open-pr:skipped:no-owned-pr" "keep-moving:passed:checklist-clear" "stop:skipped:not-claiming-done")
+check "batch publishes the verdict with no agent pid" \
+  "$(printf '%s' "$out" | python3 -c 'import json,sys; print(json.load(sys.stdin)["verdict_published"])')" "True"
+check "the verdict lands in the session's turn record only" \
+  "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["verdict"]["state"])' "$HOME/.agents/.cache/state/turns/native-1.json"; ls "$HOME/.agents/.cache/state")" "unchecked
+turns"
 check "batch reports how many it wrote" \
   "$(printf '%s' "$out" | python3 -c 'import json,sys; print(json.load(sys.stdin)["count"])')" "3"
 check "batch writes every row" "$(sqlite3 "$BATCH_DB" "select count(*) from check_events;")" "3"
@@ -280,6 +287,7 @@ check "an empty batch records nothing" \
   "$(printf '%s' "$out" | python3 -c 'import json,sys; print(json.load(sys.stdin)["recorded"])')" "False"
 
 export VERIFY_WORK_STATE_DB="$DB"
+export HOME="$REAL_HOME"
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

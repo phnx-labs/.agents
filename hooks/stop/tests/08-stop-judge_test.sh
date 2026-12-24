@@ -298,20 +298,23 @@ HOOK_OVERRIDE="$VER/home/.claude/hooks/08-stop-judge.py" \
   run_hook installed-layout cli "$WORKED" '{}' STUB_ITEMS="$(item merge_or_approve_pr owner)" PATH="$NOCLAUDE:/usr/bin:/bin"
 check installed-layout "1|merge_or_approve_pr|ok|merge_or_approve_pr|0" "$(row installed-layout)"
 
-# Turn verdict: whose move it is, merged into this session's record (never a foreign one).
-# The hook's parent (this test shell, standing in for claude) is the agent pid the record is keyed on.
+# Turn verdict: whose move it is, merged into this session's turn record (never a foreign
+# one). The pid records seeded here must come out without one: the turn record is the only
+# place a verdict goes.
 AGENT=$$
 seed_records() {  # seed_records <case>: this agent's record for sess-1, and another session's
   local d="$TMP/$1/.agents/.cache/state/sessions"; mkdir -p "$d"
   printf '{"session_id":"sess-1","pid":%s,"verdict":{"state":"done"}}' "$AGENT" > "$d/$AGENT.json"
   printf '{"session_id":"sess-other","pid":4243}' > "$d/4243.json"
 }
-turn() {  # turn <case> [pid] -> "kind|quote-has-mark|choices|ok" of turnVerdict, or none
-  python3 - "$TMP/$1/.agents/.cache/state/sessions/${2:-$AGENT}.json" "$MARK" <<'PY'
+turn() {  # turn <case> [session] -> "kind|quote-has-mark|choices|ok" of turnVerdict, or none
+  python3 - "$TMP/$1/.agents/.cache/state/turns/${2:-sess-1}.json" "$MARK" <<'PY'
 import json, os, stat, sys
-r = json.load(open(sys.argv[1])); v = r.get("turnVerdict")
+try: r = json.load(open(sys.argv[1]))
+except FileNotFoundError: print("none"); sys.exit()
+v = r.get("turnVerdict")
 if not v: print("none"); sys.exit()
-ok = (isinstance(v.get("at"), int) and len(v.get("sha256", "")) == 64 and r.get("verdict") in (None, {"state": "done"})
+ok = (isinstance(v.get("at"), int) and len(v.get("sha256", "")) == 64 and r.get("session_id") == os.path.basename(sys.argv[1])[:-5]
       and stat.S_IMODE(os.stat(sys.argv[1]).st_mode) == 0o600)
 print("%s|%s|%s|%s" % (v["kind"], sys.argv[2] in v.get("quote", ""), ",".join(v.get("choices", [])), ok))
 PY
@@ -320,9 +323,8 @@ ASK_WITH_CHOICES='{"items":[{"kind":"decide_taste","actor":"owner","quote":"ZEBR
 seed_records tv-asks
 run_hook tv-asks cli "$WORKED" '{}' STUB_ITEMS="$ASK_WITH_CHOICES"
 check tv-asks "asks|True|Keep A,Build B|True" "$(turn tv-asks)"
-check "tv foreign record untouched" none "$(turn tv-asks 4243)"
-# The same verdict lands in the session's turn record, which outlives this process.
-check "tv turn record matches the pid record" True "$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1])); p=json.load(open(sys.argv[2])); print(t["session_id"] == "sess-1" and t["turnVerdict"] == p["turnVerdict"])' "$TMP/tv-asks/.agents/.cache/state/turns/sess-1.json" "$TMP/tv-asks/.agents/.cache/state/sessions/$AGENT.json")"
+check "tv no pid record gets a verdict" "$(cat "$TMP/tv-asks/.agents/.cache/state/sessions/$AGENT.json")|$(cat "$TMP/tv-asks/.agents/.cache/state/sessions/4243.json")" \
+  "{\"session_id\":\"sess-1\",\"pid\":$AGENT,\"verdict\":{\"state\":\"done\"}}|{\"session_id\":\"sess-other\",\"pid\":4243}"
 check "tv no turn record for another session" no "$([ -e "$TMP/tv-asks/.agents/.cache/state/turns/sess-other.json" ] && echo yes || echo no)"
 # A message that asks two things carries both, so the card shows each one.
 seed_records tv-two-asks
@@ -330,7 +332,7 @@ run_hook tv-two-asks cli "$WORKED" '{}' STUB_ITEMS='{"items":[{"kind":"provide_f
 check tv-two-asks "asks|True|Merge both,Only #12|True" "$(turn tv-two-asks)"
 check "tv-two-asks both quotes" "Send me the code and I will confirm it.
 
-ZEBRA-QUOKKA-7731 should I merge both?" "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["turnVerdict"]["quote"])' "$TMP/tv-two-asks/.agents/.cache/state/sessions/$AGENT.json")"
+ZEBRA-QUOKKA-7731 should I merge both?" "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["turnVerdict"]["quote"])' "$TMP/tv-two-asks/.agents/.cache/state/turns/sess-1.json")"
 seed_records tv-notdone
 run_hook tv-notdone cli "$WORKED" '{}' STUB_ITEMS="$(item wait_claim agent)"
 check tv-notdone "not_done|True||True" "$(turn tv-notdone)"

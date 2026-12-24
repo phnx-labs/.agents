@@ -8,6 +8,8 @@
 
 ### Removed
 
+- **The Stop verdicts no longer go into the pid record (PHNX-4829).** `stop/00-agent-verify-work-complete.sh` (through `verify-work-state.py`) and `stop/08-stop-judge.py` wrote `verdict` and `turnVerdict` both into the turn record `~/.agents/.cache/state/turns/<session_id>.json` and into the pid record `sessions/<pid>.json`, the second copy kept for agents-cli releases before 1.23.69. Every online machine checked on 2026-12-23 runs 1.23.97 or later (yosemite-m5 is the oldest; zion runs 1.23.119), and those releases read only the turn record (phnx-labs/agi-cli#4113), so the pid-record write, `session_record.merge_fields` and the `record-checks --agent-pid` flag are gone. A done-check verdict now lands for a stop whose agent pid the hook could not name, since the turn record is keyed on the session id alone.
+
 - **Dead hooks and shadowed commands are gone.** `user-prompt-submit/02-expand-prompt-skill-refs.py` was never registered. `stop/check-outcome-backfill.py` lost its runner when routines were removed, and its table never had a row. `/plan`, `/learn` and `/teams` never ran in Claude, because same-named skills shadow them. `/finish`, `/insights`, `/prototype` and `/spec` had no uses in 60 days and repeated the namespaced skills in every session's listing; use `/sessions:finish`, `/sessions:insights`, `/design:prototype` and `/swarm:spec`.
 
 ### Fixed
