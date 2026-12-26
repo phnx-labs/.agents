@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- **A hook's model call moves past an account Anthropic refuses.** `hooks/lib/model_call.py` tried the `auth` bundle's next account only on a 429. A 403 ("Claude Code can't use your Claude subscription", a lapsed plan) on the first key ended the call, so `gh-merge-guard` answered every merge with "the model call failed (is_error)" even though other keys in the bundle worked. A 403 now hands the call to the next account once, as a 429 does, and the guard names it.
 - **The `run` skill no longer names `agents devices ps`.** agents-cli removed it (PHNX-4818); dispatched runs are listed by `agents events logs` and stopped with `agents ps stop <id>`.
 - **The automatic config sync no longer copies a project's plugins into every installed agent.** `session-start/05-session-start-autosync.sh` ran `agents sync` in the session's folder, so a session opened in a repo with its own `.agents/plugins` installed them into every agent version and account. On one Mac a 1.5 GB plugin folder became 25 copies (38.5 GB) and filled the disk. The hook now runs the sync from the home folder. To install a project's plugins, run `agents sync` in that project.
 

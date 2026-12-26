@@ -6,7 +6,8 @@ settings (so no hooks re-enter), thinking off, CLAUDE_CODE_ENTRYPOINT=sdk-cli,
 the prompt on stdin (never argv), and a hard timeout that kills the whole process
 group. Auth is CLAUDE_CODE_OAUTH_TOKEN when the hook already has one, otherwise
 one setup-token out of the file-backed `auth` secrets bundle, the session
-account's first; an account at its usage limit (429) gets one retry on the next.
+account's first; an account at its usage limit (429) or one Anthropic refuses (403,
+a lapsed plan) gets one retry on the next.
 
 Installed layout: agents-cli copies hooks/lib/*.py beside the hook scripts in each
 agent home, so callers put both their own directory and ../lib on sys.path.
@@ -121,6 +122,8 @@ def claude_binary() -> str | None:
     return ancestor_claude()
 
 
+ACCOUNT_STATUS = {429: "limit", 403: "refused"}
+
 def ask(system: str, prompt: str, *, model: str, cwd: Path, auth: str,
         remaining: Callable[[], float], env: dict | None = None) -> dict:
     """One model call. `auth` is the `auth` bundle's backend; `remaining()` is the time
@@ -129,7 +132,7 @@ def ask(system: str, prompt: str, *, model: str, cwd: Path, auth: str,
 
     Returns {outcome, detail, text, latency_ms, in_tok, out_tok}. outcome is "ok" (text
     is the model's reply), "no-auth", "timeout", or "error" with detail one of
-    no-claude, spawn, exit-<n>, reply-shape, limit, is_error.
+    no-claude, spawn, exit-<n>, reply-shape, limit, refused, is_error.
     """
     result = {"outcome": "error", "detail": "", "text": "", "latency_ms": None,
               "in_tok": None, "out_tok": None}
@@ -158,10 +161,10 @@ def ask(system: str, prompt: str, *, model: str, cwd: Path, auth: str,
             child_env["MODEL_CALL_KEY_TRY"] = str(key_try)
         attempt = _run(argv, child_env, prompt, cwd, budget, result)
         if attempt is None and reply is not None:
-            result["outcome"] = "error"  # no second account: the limit is the answer
+            result["outcome"] = "error"  # no second account: the first refusal is the answer
             break
         reply = attempt
-        if not (isinstance(reply, dict) and reply.get("is_error") and reply.get("api_error_status") == 429):
+        if not (isinstance(reply, dict) and reply.get("is_error") and reply.get("api_error_status") in ACCOUNT_STATUS):
             break
     if not isinstance(reply, dict):
         return result
@@ -170,7 +173,7 @@ def ask(system: str, prompt: str, *, model: str, cwd: Path, auth: str,
                            ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
     result["out_tok"] = int(usage.get("output_tokens") or 0)
     if reply.get("is_error"):
-        result["detail"] = "limit" if reply.get("api_error_status") == 429 else "is_error"
+        result["detail"] = ACCOUNT_STATUS.get(reply.get("api_error_status"), "is_error")
         return result
     result["outcome"] = "ok"
     result["text"] = str(reply.get("result") or "")
