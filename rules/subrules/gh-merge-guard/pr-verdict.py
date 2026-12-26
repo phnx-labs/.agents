@@ -192,7 +192,7 @@ def model_stance(items: list[dict], pr_author: str, owner_mode: bool) -> tuple[s
         why = {"no-auth": "no Claude credential: no CLAUDE_CODE_OAUTH_TOKEN and no file-backed `auth` secrets bundle",
                "timeout": f"the model did not answer in two tries within {int(BUDGET_S)} s"}.get(reply["outcome"])
         detail = {"no-claude": "no claude binary found", "limit": "every Claude account is at its usage limit",
-                  "refused": "Anthropic refused the Claude accounts tried (403: plan ended or payment due)"}.get(
+                  "refused": "Anthropic refused the Claude accounts tried (403, for example a plan that ended)"}.get(
             reply["detail"], f"the model call failed ({reply['detail'] or reply['outcome']})")
         return "unread", why or detail
     obj = model_call.first_json_object(reply["text"])

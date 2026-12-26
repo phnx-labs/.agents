@@ -124,6 +124,7 @@ def claude_binary() -> str | None:
 
 ACCOUNT_STATUS = {429: "limit", 403: "refused"}
 
+
 def ask(system: str, prompt: str, *, model: str, cwd: Path, auth: str,
         remaining: Callable[[], float], env: dict | None = None) -> dict:
     """One model call. `auth` is the `auth` bundle's backend; `remaining()` is the time
