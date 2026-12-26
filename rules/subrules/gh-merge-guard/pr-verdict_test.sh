@@ -71,6 +71,11 @@ case "$got" in unread\|*"model call failed"*) pass=$((pass + 1)); echo "ok    un
 got=$(unset CLAUDE_CODE_OAUTH_TOKEN; CLAUDE_CODE_EXECPATH=/bin/true PATH=/usr/bin:/bin verdict '[]' "[{\"user\":$R,\"body\":\"LGTM\"}]" "$AUTHOR")
 case "$got" in unread\|*"no Claude credential"*) pass=$((pass + 1)); echo "ok    unread   no credential  [${got#*|}]" ;;
   *) fail=$((fail + 1)); echo "FAIL  no credential: $got" ;; esac
+STUB403=$(mktemp -d "${TMPDIR:-/tmp}/pr-verdict-403.XXXXXX")
+printf '#!/bin/sh\ncat >/dev/null\necho '"'"'{"type":"result","is_error":true,"api_error_status":403,"result":"plan ended"}'"'"'\nexit 1\n' > "$STUB403/claude"; chmod +x "$STUB403/claude"
+got=$(CLAUDE_CODE_EXECPATH="$STUB403/claude" CLAUDE_CODE_OAUTH_TOKEN=x verdict '[]' "[{\"user\":$R,\"body\":\"LGTM\"}]" "$AUTHOR")
+case "$got" in unread\|*"refused the Claude accounts"*) pass=$((pass + 1)); echo "ok    unread   every account refused (403)  [${got#*|}]" ;;
+  *) fail=$((fail + 1)); echo "FAIL  every account refused (403): $got" ;; esac
 
 echo "== real PRs (model)"
 check ok "phnx-labs/.agents-system#544: PASS on 2e3933b, alone" \
