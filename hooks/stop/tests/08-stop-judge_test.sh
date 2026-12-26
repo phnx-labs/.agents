@@ -28,6 +28,9 @@ esac
 case " ${STUB_LIMITED:-} " in *" ${CLAUDE_CODE_OAUTH_TOKEN:-} "*)
   printf '{"type":"result","is_error":true,"api_error_status":429,"result":"You have hit your weekly limit"}\n'; exit 1 ;;
 esac
+case " ${STUB_REFUSED:-} " in *" ${CLAUDE_CODE_OAUTH_TOKEN:-} "*)
+  printf '{"type":"result","is_error":true,"api_error_status":403,"result":"Claude Code can'"'"'t use your Claude subscription"}\n'; exit 1 ;;
+esac
 python3 -c 'import json,sys; print(json.dumps({"type":"result","is_error":False,"result":sys.argv[1],"usage":{"input_tokens":1500,"cache_read_input_tokens":200,"output_tokens":120}}))' "$result"
 STUB
 
@@ -228,6 +231,12 @@ check "auth-first token" "token=tok-alpha" "$(grep -o '^token=[^ ]*' "$TMP/auth-
 run_hook auth-limit cli "$WORKED" '{}' STUB_LIMITED=tok-owner STUB_ITEMS="$(item decide_scope owner)"
 check "auth-limit tries the next account" "token=tok-owner token=tok-alpha" "$(grep -o '^token=[^ ]*' "$TMP/auth-limit/stub.log" | tr '\n' ' ' | sed 's/ $//')"
 check auth-limit "0|pass|ok|decide_scope|0" "$(row auth-limit)"
+# An account Anthropic refuses (403, a lapsed plan) hands it on the same way.
+run_hook auth-refused cli "$WORKED" '{}' STUB_REFUSED=tok-owner STUB_ITEMS="$(item decide_scope owner)"
+check "auth-refused tries the next account" "token=tok-owner token=tok-alpha" "$(grep -o '^token=[^ ]*' "$TMP/auth-refused/stub.log" | tr '\n' ' ' | sed 's/ $//')"
+check auth-refused "0|pass|ok|decide_scope|0" "$(row auth-refused)"
+run_hook auth-refused-one cli "$WORKED" '{}' STUB_REFUSED=tok-owner STUB_ONE_KEY=1
+check auth-refused-one "error|refused" "$(sqlite3 "$TMP/auth-refused-one/.agents/.history/hooks/system.stop-judge/state.db" 'SELECT outcome, detail FROM judgments')"
 run_hook auth-limit-all cli "$WORKED" '{}' STUB_LIMITED="tok-owner tok-alpha"
 check "auth-limit-all two tries" 2 "$(grep -c '^token=' "$TMP/auth-limit-all/stub.log")"
 # One account in the bundle: the retry finds no other key, and the row still says limit.
