@@ -18,7 +18,7 @@ in this doc over the live tool.** Your job is to hit the *goal* below using *wha
 the current CLI offers* — so at run time:
 
 - Read the map first: `agents --help`, then `agents <area> --help` for each area you
-  touch (`setup`, `add`, `repos`, `repo`, `devices`, `accounts`, `secrets`,
+  touch (`setup`, `add`, `repos`, `devices`, `accounts`, `secrets`,
   `profiles`, `doctor`, `inspect`, `view`).
 - **`agents doctor` on the target is your ground truth** for what's present vs missing,
   before and after. **`agents setup`** is the interactive first-time bootstrap — prefer
