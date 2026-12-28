@@ -110,8 +110,8 @@ agents teams start my-feature --watch
 | `message` | Send a follow-up: steers a running teammate, resumes a stopped one | `agents teams message my-team qa "skip the flaky test"` |
 | `stop` | Stop a running teammate (resume it later with `message`) | `agents teams stop my-team frontend` |
 | `logs` | Read teammate output | `agents teams logs my-team frontend` |
-| `disband` | Remove a stopped teammate's logs | `agents teams disband my-team frontend` |
-| `disband` | Stop all and remove | `agents teams disband my-team` |
+| `disband` | Remove one stopped teammate and its logs unless `--keep-logs` is set | `agents teams disband my-team frontend` |
+| `disband` | Stop and remove the whole team and its logs unless `--keep-logs` is set | `agents teams disband my-team` |
 | `agents doctor --teams` | Check installed agents | `agents doctor --teams` |
 
 ## DAG Dependencies
@@ -324,5 +324,5 @@ Routing: a **running** teammate is steered via its mailbox (delivered at its nex
 
 ```
 teams c  = create    teams a  = add       teams s  = status
-teams rm = remove    teams d  = disband   teams ls = list
+teams d  = disband   teams ls = list
 ```
