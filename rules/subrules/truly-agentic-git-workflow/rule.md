@@ -1,19 +1,5 @@
-# Isolated Work, Verified Delivery
+# Isolated Work
 
-The primary checkout is untouchable on every branch. Tracked edits and commits
-happen in a linked worktree under `<repo>/.agents/worktrees/<slug>/`, based on
-freshly fetched `origin/<default>`, and land through a PR. Never switch or pull
-the primary checkout; ignored scratch paths are unaffected.
-
-Preserve other work: explicit commit paths, one worktree per editing agent,
-rebase your own PR branch inside its worktree. No reset, stash, clean, forced
-overwrite, or branch deletion as a shortcut, and no deleting refs that may hold
-unmerged work; merged-PR cleanup is `gh pr merge --delete-branch` then removing
-the clean, pushed worktree without `--force`.
-
-A PR explains the behavior and carries real evidence: captures for visual
-changes, quoted run output otherwise, or an honest no-run reason for docs-only
-work. Link tracking and any shared plan; keep private assets and transcripts out
-of public uploads. No generated-by or promotional footers on commits, PRs, or
-issues. Own CI, review, merge, and release (`gh-merge-guard`, F3); verify the
-installed result before calling it shipped, then reclaim the clean worktree.
+- Edit tracked files only in a worktree under `<repo>/.agents/worktrees/<slug>/` off freshly fetched `origin/<default>`, and land it by PR. `main-branch-guard` and `git-guard` enforce this and say what to do instead.
+- Commit explicit paths. A PR shows a real run (capture or quoted output) or says why none applies; link the ticket and plan; no generated-by footers.
+- Own CI, review, merge and release yourself, and verify the installed result before calling it shipped. Then delete the merged branch and remove the clean worktree.
