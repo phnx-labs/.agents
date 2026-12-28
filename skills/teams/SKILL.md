@@ -284,7 +284,7 @@ git ls-remote --heads origin | grep my-feature
 **`agents teams logs` is a debugging tool, not a progress check.** Reading a
 teammate's transcript bills its output tokens back to you as input, for no signal
 you cannot get above. Pull it only to `grep` the failing line when status already
-says `FAILED`, or to decide whether to `resume` a stalled teammate.
+says `FAILED`, or to decide whether to resume a stalled teammate with `teams message`.
 
 ### A teammate that stalls is yours to restart
 

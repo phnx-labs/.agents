@@ -13,7 +13,7 @@
 #
 # THIS FILE SHIPS EMPTY. The upstream mirror grants no fleet by default. Opt
 # YOUR fleet in WITHOUT editing this shared file (the system layer is a pull-only
-# mirror — local edits here are overwritten on the next `agents repo pull
+# mirror — local edits here are overwritten on the next `agents repos pull
 # system`). Instead use either:
 #   * ${HOME}/.agents/trusted-owner-ids  (user layer; survives mirror pulls), or
 #   * export AGENTS_MERGE_TRUSTED_OWNER_IDS="<id> <id>"  in the fleet env.
