@@ -87,7 +87,7 @@ so and stop.
    the standalone host CLIs agents-cli no longer ships as engines with `agents clis
    install` (or the matching `agents setup <tool>`): `secrets` (PHNX-3989), `computer`
    (PHNX-4075), and `term` (the PTY engine this onboard flow drives — PHNX-4091/4092;
-   `agents setup term` installs `@phnx-labs/term-cli`). Confirm with `secrets --version`,
+   `agents setup tools --tool term` installs `@phnx-labs/term-cli`). Confirm with `secrets --version`,
    `computer --version`, `term --version`.
 3. **Agent CLIs** — `agents add <agent>` (or `agents import` to adopt an existing global
    install) for each agent the fleet runs (claude, codex, …).

@@ -5,6 +5,7 @@
 ### Changed
 
 - **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
+- **`clis/term.yaml`, `plugins/fleet/commands/onboard.md` install term with `agents setup tools --tool term` (PHNX-4818).** agents-cli removes `agents setup term` (phnx-labs/agi-cli#4277).
 - **`skills/run/SKILL.md` no longer teaches `-b`/`--balanced` (PHNX-4818).** agents-cli drops that flag (phnx-labs/agi-cli#4253). `--strategy balanced` is the one spelling, and balanced is the default when no strategy is set.
 - **Session start adds less than half the text.** On one real machine the five injected blocks went from 16,275 to about 7,600 characters. The Linear brief keeps the ranked goals, the week and day goals and the top 5 tickets delegated to the agent in this project; the team roster, milestones, ticket descriptions and other projects move to `linear tasks`, which the brief names. It now marks an overdue weekly goal and skips tickets assigned to another person. "Credentials you can reach" names every secrets bundle instead of describing the first 40 and hiding the rest. "Investigate first" is one line, and the visual read-back reminder appears once per session instead of once per file.
 
