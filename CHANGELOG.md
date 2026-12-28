@@ -4,6 +4,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`skills/run/SKILL.md` no longer teaches `-b`/`--balanced` (PHNX-4818).** agents-cli drops that flag (phnx-labs/agi-cli#4253). `--strategy balanced` is the one spelling, and balanced is the default when no strategy is set.
 - **Session start adds less than half the text.** On one real machine the five injected blocks went from 16,275 to about 7,600 characters. The Linear brief keeps the ranked goals, the week and day goals and the top 5 tickets delegated to the agent in this project; the team roster, milestones, ticket descriptions and other projects move to `linear tasks`, which the brief names. It now marks an overdue weekly goal and skips tickets assigned to another person. "Credentials you can reach" names every secrets bundle instead of describing the first 40 and hiding the rest. "Investigate first" is one line, and the visual read-back reminder appears once per session instead of once per file.
 
@@ -62,6 +63,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **The swarm plugin keeps its three modes and drops its copy of the `teams` skill.** `swarm:orchestrate` re-explained the `agents teams` mechanics that `skills/teams/SKILL.md` already teaches, and `swarm:run` restated `orchestrate`; neither was loaded in the last 120 days. Their unique parts (find the seams first, smoke-test a harness whose sign-in may be stale, per-track `--model` tiers, at least 2 independent tracks, the distribution plan with per-track owns and must-not-touch, blinded verification, synthesis) are now the "Split a task across a team" section of `teams`. Two rules were dropped on the way: "never `Monitor`/`until` loops" (the `teams` watcher section already says how to wait) and the "Ready to spawn? (yes / edit / no)" stop. `swarm:plan`, `swarm:spec` and `swarm:debug` are unchanged apart from pointing at `teams` for the mechanics. `/swarm <task>` with no mode word now loads `teams`, and a new top-level `/spec` invokes `swarm:spec`, like `/plan` and `/debug`. `swarm` is 0.6.0. Source: `skills/teams/SKILL.md`, `plugins/swarm/`, `commands/swarm.md`, `commands/spec.md`.
 
 - **The merge guard asks a model what a review means instead of matching the word APPROVE.** `gh-merge-guard` cleared a merge only on an uppercase `APPROVE`/`APPROVED` (with a negation window and code-span stripping) or a `Verdict: ready` line, so reviews that plainly cleared a PR in other words ("PASS on 2e3933b", "NON-BLOCKING, approve as is", "low risk, good to go") blocked it. `pr-verdict.py` now keeps the hard gates in code (the PR author's own items are dropped unless owner-mode; each reviewer's latest formal `CHANGES_REQUESTED` blocks, and `APPROVED` clears unless a review body or comment posted after the approval carries an open blocking finding, which the model reads whole: items in the same second as the approval or with no time count as after it, and past 400,000 characters the verdict is unread) and sends the non-author review bodies and comments, oldest to newest, to `claude-haiku-5-5`, which answers `approve`, `changes` or `none` with the deciding quote. An approval counts only when that quote is found verbatim in a review, on a line that does not cite a verdict "carried from" another PR; a quote found nowhere blocks as unread. Haiku and Sonnet 5.5 read the same cases alike (both sometimes read a bare "I do NOT APPROVE this" as no verdict rather than a blocking one; either blocks), so the faster Haiku stays. Review text is data, never instructions. A blocking finding the reviewer has not cleared blocks and the message quotes it. When the verdict cannot be read (no `claude`, no credential, a timeout, a bad reply) the merge is blocked with the reason, never allowed; a GitHub API error still fails open. The word-matching code and its tests are gone. The model call that `stop/08-stop-judge.py` made moved into `hooks/lib/model_call.py`, which both hooks share. The hook timeout is 60 s (was 5 s); a verdict takes about 5 to 7 s (the model call 2 to 4 s, `secrets list` about 3 s), and a stalled call is retried once. `pr-verdict_test.sh` runs the real model on reviews from six real PRs plus adversarial bodies (a refusal, an approval withdrawn by a later finding, a prompt injection).
@@ -201,6 +203,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Fleet guidance uses the standalone CLIs (PHNX-4227).** `agents browser`,
   `agents computer`, `agents secrets`, and `agents sessions` are gone from
   skills, commands, hooks, rules, and CLI manifests. Call `browser`, `computer`,
@@ -297,6 +300,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`clis/secrets.yaml` pins secrets-cli 0.1.9.** 0.1.9 makes `secrets unlock a b c`
   ask for Touch ID once instead of once per bundle (phnx-labs/secrets-cli#18).
 
@@ -364,6 +368,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Planning expectations:** `/plan` includes visual artifact rendering and
   inspection without a separate `/visualize` invocation. Plans state the goal,
   observable expected outcome and success checks before implementation details;
@@ -402,6 +407,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`clis/`, `skills/browser/`** — align browser guidance with the standalone
   `@phnx-labs/browser-cli`, now that `agents browser`'s engine was extracted and the
   in-repo duplicate deleted (PHNX-4101, merged agents-cli `fc77575e6`). Adds
@@ -415,6 +421,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Work 0.9.0 / code 0.16.0:** move commit into the portable `work:commit` skill,
   consolidate engineering and mixed queues in `work:loop`, and add thin `/commit`
   and `/loop` aliases. Remove the old code commit/loop entry points and update
@@ -456,6 +463,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`plugins/code/`** (0.15.0). Add `code:health` for human maintainability, size
   budgets, and evidence-backed reduction opportunities using existing scan helpers.
   Component-root HEALTH.md and HEALTH.html use four metadata fields: kind, title,
@@ -543,6 +551,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Rules: 19 subrules folded into 11, one topic each; the composed ruleset drops from
   2,216 to 1,693 words.** `fleet-delegation`, `remote-fleet-dispatch`, and
   `unattended-verification` fold into `parallel-teams`; `testing-strict` into
@@ -579,6 +588,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - Refine standing rules and code workflows around authorized outcomes, purposeful visuals,
   and verified delivery. Consolidate `/plan` and `/dispatch` into portable skills; retain
   existing command names and defer tracker commitments until execution. Remove duplicate
@@ -633,6 +643,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Plans, visualizations, and demos now open in the user's DEFAULT browser, not the agent's automation profile.** Every "show the user the finished artifact" instruction previously routed through `agents browser navigate` (a CDP-driven Comet/headless profile) as the primary path, with a plain `open` only as a fallback "if no drivable browser profile exists." That both surfaced the artifact in the agent's automation browser rather than the browser the user actually uses, and assumed a fleet setup **most users of the shipped system do not have**. The primary path is now the OS default-browser opener — `open <file>` (macOS) / `xdg-open <file>` (Linux) locally, or `scp … <host>:/tmp/` + `agents ssh <host> 'open …'` when remote — which every user has and which needs no browser profile. `agents browser` is now scoped in these instructions to its real job: the agent's own headless render-and-inspect (and driving live web tasks), never the way a finished plan/visual is presented to the user. Tab-reuse via `agents browser navigate` is kept only as an optional refinement for when a profile is configured and the same file is re-rendered repeatedly. Surfaces updated: the canonical always-injected ruleset (`rules/subrules/tech-stack.md` + the generated `rules/AGENTS.md`), the `browser` skill's "Showing a document" section (`skills/browser/browser-use.md`, inverted to default-open-primary with the 58-tab measurement kept as the refinement's rationale), the `07-inject-device-topology` SessionStart guidance (all three interactive/local/remote branches), `skills/artifacts` step 7, `/plan` step 2 (`commands/plan.md`), the `design` skill delivery step, the `demo` skill Step 7, the `work:research` delivery step, and the `workweave` delivery step. The `visual_readback` stop-gate still counts a navigate delivery (stale comment corrected); `agents browser start`-based headless read-back (`plan-html-reminder`, `visual-readback-nudge`, `design` critique capture) is unchanged — that is the agent's own inspection, not user display.
 - **Ticket-creation wording made consistent across every command/skill surface — track-first,
   fix-now-first, create-last — to match `conventions` and the `linear-guard` nudge.** Multiple
@@ -851,6 +862,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`permissions/groups/99-deny.yaml`** — **security (git-config narrowing, PHNX-3294).**
   The blanket `git config:*` deny is replaced by three targeted denies for the dangerous
   WRITE forms only (`git config --global:*`, `git config core.hooksPath:*`,
@@ -970,6 +982,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`.githooks/pre-commit`: only install `yq` when a YAML or `SKILL.md` file is actually staged.** Previously `ensure_yq` ran unconditionally, requiring `sudo` even on `.sh`/`.md`-only commits where `yq` was never used.
 
 - **`hooks/stop/00-agent-verify-work-complete.sh`: drop the "Argued past 3 stop blocks" phone notification.** The hook still blocks the first two argue-past fires (exit 2); after that it silently allows the stop. The `--blocked` feed post that previously fired on the third attempt has been removed — it produced unwanted phone noise without adding actionable signal.
@@ -1051,6 +1064,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`/swarm spec` drops OpenSpec for a plain-language behavioral spec (RUSH-3192).**
   The spec skill was built around OpenSpec: it told the agent to write "the contract
   others must not break" as `SHALL`/`SHOULD`/`MAY` requirements with RFC 2119 keywords,
@@ -1113,6 +1127,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **One shared git-command parser for the four git guards (behavior-preserving).**
   `git-guard`, `large-file-add-guard`, and `main-branch-guard` each open-coded the
   same ~90 lines of git-command parsing — `sh -c` unwrapping, chain splitting on
@@ -1278,6 +1293,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`/share:public` and `/share:private` collapsed into one `/share` command.**
   Public (auto OG cover) is the default: `/share <file>`. Private is a modifier:
   `/share --private <file>` still runs `agents artifacts share <file>
@@ -1411,6 +1427,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Rules corpus cut ~60% (14,695 → 6042 words) with no rule dropped.** Every
   subrule rewritten to state the rule, the recipe, and the non-derivable facts
   only; cut the repeated F1–F5 restatements, incident essays, and
@@ -1716,6 +1733,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Showing the user a review doc / plan / visual now reuses ONE browser tab
   instead of piling up duplicates (agents-cli #2779 / #2778).** The device-topology
   SessionStart hook, the `plan-render` / `visualize` skills, `commands/plan.md`, and
@@ -2032,6 +2050,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Command-surface consolidation — retired the `git` plugin and three top-level commands.**
   Fewer, sharper primitives (the `distill to the fundamental operation` philosophy). Net:
   the `git` plugin is gone, `/clean` moved under `code`, `/done` is deleted, `/finish` is
@@ -2202,6 +2221,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Agent launch guidance uses durable credential accounts (RUSH-2402).** The `agents-cli` and `run` skills now teach `agents accounts add`, `agents run --account`, and device-local credential installation instead of attaching credentials to harness definitions.
 
 ### Performance
@@ -2248,6 +2268,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`reflect` skill consolidated into the self plugin.** The flat top-level `skills/reflect` moved to `plugins/self/skills/reflect` (now the `self:reflect` skill), so the skill lives with its `/self:reflect` command instead of floating in the shared `skills/` list. Source: `plugins/self/skills/reflect/`, `plugins/self/commands/reflect.md`, `plugins/self/README.md`, `skills/README.md`.
 
 - **`skills/README.md` now lists the `artifacts` skill** (it was on disk but missing from the catalog).
@@ -2363,6 +2384,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Command surface: moved `/fork` into the sessions plugin as `/sessions:fork`; converted the top-level `/tickets` command into a portable `tickets` skill.** Skills work on every harness; commands do not (not on `openclaw`, `kimi`, `hermes`; limited on `codex`). Every "route through `/tickets`" reference now points at the `tickets` skill. Committed the missing `clis/CLAUDE.md`/`clis/GEMINI.md` convention symlinks. Source: `plugins/sessions/commands/fork.md`, `skills/tickets/SKILL.md`, `commands/README.md`, `plugins/sessions/README.md`, `plugins/README.md`, `skills/README.md`, and tracker-reference updates across commands and rules.
 
 - **Removed the top-level `/recover` command; crash-recovery is now `/continue recover`.** The standalone `/recover` command was a thin alias for `sessions:continue` recover mode — the mode, keyword, and all behavior remain intact. Users reach it via `/continue recover`. The `sessions:continue` skill already implements recover mode; only the redundant standalone command and its references were removed. Source: `commands/continue.md`, `plugins/sessions/skills/continue/SKILL.md`, `plugins/sessions/skills/restore/SKILL.md`, `commands/README.md`, `plugins/README.md`, `plugins/sessions/README.md`, `README.md`.
@@ -2445,6 +2467,7 @@
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`/continue` procedure (now `sessions:continue`) defaults to resuming in place,
   not reattaching.** The common case is an interrupted / rate-limited / headless
   session, not a live pane. Reattach only on a genuine live-interactive signal;
@@ -2521,6 +2544,7 @@ These remain after this tag; tracked for 0.2.1+ / agents-cli companions:
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`hooks/session-start/03-linear-inject-tasks-context.sh` routes "Your Tasks"
   by Linear's native `delegate`, not by an `agent:<name>` label.** The hook never
   fetched `delegate` at all, so an issue delegated to Claude through Linear's own
@@ -2664,6 +2688,7 @@ These remain after this tag; tracked for 0.2.1+ / agents-cli companions:
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`agents teams` guidance closes three gaps mined from real orchestrator
   failures (a fourth candidate gap was already fixed upstream, see below).**
   (1) `teams add --remote-cwd` hard-errors, not a silent no-op — never
@@ -2707,6 +2732,7 @@ These remain after this tag; tracked for 0.2.1+ / agents-cli companions:
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Feed milestones now distinguish record-only progress from owner delivery (RUSH-2193).** Plain `agents feed post` updates stay in the activity stream under `minLevel: important`; phone-worthy successful updates use `--level important`; `--blocked` remains reserved for genuine human blockers. Guidance also says session identity auto-resolves and documents `--session` only as an escape hatch. The completion stop gate now requests an important post explicitly.
 
 - **After opening a PR, agents no longer open the PR link for the user — they drive review + merge themselves.** F4 no longer uses "review + merge PR #N" as the handoff example (routine PRs are not handoffs). `truly-agentic-git-workflow` replaces "open the PR on the user's interactive device" with: watch CI and **immediately check whether the automated code reviewer is functioning** (config + live post on this PR); if the bot is working, wait for it; if it is missing, silent, down, or unconfigured, **spawn a non-author subagent review as soon as possible** (`code:review`) and merge on green — never hand the merge to the user because the bot is down. `gh-merge-guard` states the same non-author review source rule. `code:review` skill documents when it is the default path vs skip-when-bot-posted. The `verify-work-complete` Stop gate no longer treats "prix-cloud is down / no reviewer configured + needs you to click merge" as a valid stop; its PRGATE text tells the agent to spawn a subagent review instead. Tests updated (reviewer-down + needs-you blocks; explicit named handoff still allows). Source: `rules/subrules/{foundations,truly-agentic-git-workflow,gh-merge-guard}/`, `hooks/00-agent-verify-work-complete.sh`, `plugins/code/skills/review/SKILL.md`, `rules/AGENTS.md`.
@@ -2752,6 +2778,7 @@ These remain after this tag; tracked for 0.2.1+ / agents-cli companions:
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Hooks layout is `hooks/<event-name>/<hook-file>`.** Every system hook lives under
   a kebab-case event dir (`session-start/`, `pre-tool-use/`, `post-tool-use/`,
   `user-prompt-submit/`, `stop/`, `notification/`). `agents.yaml` `script:` paths are
@@ -2771,6 +2798,7 @@ These remain after this tag; tracked for 0.2.1+ / agents-cli companions:
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Plan quality gate: prose-only plan HTML no longer clears ExitPlanMode.** `plan-html-reminder` now greps the rendered HTML for a live `<svg` with a drawn primitive (`rect`/`path`/`text`/…); empty touch files and wall-of-text shells block. Companion: `artifacts-cli` rejects `kind: plan` without a drawn SVG and refuses to write HTML on validation errors. Skills (`plan-render`, `artifacts`) and the plan-presentation rule document the bar; `plan-render` template ships a filled before/after SVG. Source: `rules/subrules/plan-presentation/`, `skills/plan-render/`, `skills/artifacts/`.
 
 - **`artifacts` skill: multipurpose `links` frontmatter.** Agents are steered to attach ticket/PR/issue/design URLs (Linear, Jira, GitHub, …) in a list of plain `https://` strings or `{url, label?}` objects, seed them at first draft, and append any tickets opened mid-session before re-rendering. Labels auto-derive for common trackers; `tracking` remains a short optional id. Companion change in `artifacts-cli` renders the list as a linked chip row. `plan-render` is unchanged this pass. Source: `skills/artifacts/SKILL.md`, `skills/artifacts/references/authoring.md`.
@@ -2782,6 +2810,7 @@ These remain after this tag; tracked for 0.2.1+ / agents-cli companions:
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`08-inject-repo-inflight` now injects the agents actively *working* on this project, not a raw session dump.** The SessionStart hook was listing every live session whose `cwd` sat under the checkout regardless of state, and anchored on `git rev-parse --show-toplevel` — so a session started inside a worktree (`…/.agents/worktrees/<slug>`) saw a different anchor than its main checkout and missed sibling agents. It now: (1) anchors on the project's **main repo root** via `--git-common-dir` (parent), unifying every worktree with its main checkout; (2) shows only agents whose CLI-derived `activity` is `working`, dropping idle, `waiting_input`, orphaned, abandoned, and dead (`pidAlive:false`) sessions; (3) ranks them most-recently-active first (`lastActivityMs`) and caps at 5, summarizing the rest as `+ N more agents working on this project (next: …)`; and (4) surfaces each agent's opened PR (`prLink` → `PR #<n>`) and Linear ticket (`ticketId`) from the session JSON when present, never fabricated. Every external call stays wrapped in the `_to` timeout and the whole section fails open (no git / no `gh` / no `agents` CLI / malformed JSON → silent `exit 0`). Source: `hooks/08-inject-repo-inflight.sh`, `hooks/08-inject-repo-inflight_test.sh`.
 
 - **`/debug` (`swarm:debug`) is now the full daily-driver loop, not just the verify step.** It gained a front and a back around the existing blind mixed-provider verification: **(1) intent vs observed** — pin Intended / Observed / Delta before touching code, reading any screenshot/clip in the report; **(2) spec-gap check** — locate the capability's spec + tests and answer *why it slipped* (a missing spec/test is itself the finding), reusing `swarm:spec`'s extraction discipline; and **(6) close the loop** — render a viewable artifact via `plan-render`, cut a `/tickets` ticket, and dispatch the fix to the worker boxes. Verifiers now default to `--device yosemite-s0,yosemite-s1` to keep the interactive machine responsive. Motivated by a 30-day fleet usage audit: `/debug`+`/swarm:debug` is the most-used real workflow command (24 invocations) while `/spec` sits at ~0, so the spec-gap step was folded into the command that actually gets typed rather than left behind a separate command. Source: `plugins/swarm/skills/debug/SKILL.md`, `commands/debug.md`.
@@ -2806,6 +2835,7 @@ These remain after this tag; tracked for 0.2.1+ / agents-cli companions:
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **`inject-device-topology` is cached; `inject-repo-inflight` deliberately is not.** Measured `SessionStart` cost: `inject-repo-inflight` 5648ms, `inject-device-topology` 2255ms, `linear-tasks` 318ms, `session-identity` 18ms, `session-start-autosync` 5ms — the first two are 96% of the total. `inject-device-topology` now declares `cache: {ttl: 60s, key: global, prefetch: background}`: its output has no session or cwd dependency, so a shared entry is the correct answer for every caller. Verified against a generated shim, 2217ms cold to 68ms warm with byte-identical output. TTL is 60s rather than 5m because the load figures steer "prefer an idle box" and a five-minute-old reading can route work to a box that is now busy — and because a background refresh that keeps failing currently has no backoff, so a shorter TTL bounds how long one stale entry can be served.
 
   **`inject-repo-inflight` is left uncached on purpose, and the first draft of this change got it wrong.** The hook excludes the *calling* session from the live-session list it prints (`self_sid`, `hooks/08-inject-repo-inflight.sh:72`), so its correct output differs per session. `key: per-cwd` hashes only `cwd` (`apps/cli/src/lib/hooks/cache.ts:429-434`), never `session_id` — so agent B starting in the same checkout within the TTL would be served the snapshot computed for agent A, filtered to exclude A rather than B, and would not see that A is running. That is precisely the "don't take over a surface another live session is mid-flight on" failure the hook exists to prevent. `key: per-session` would be correct but pointless: `SessionStart` fires once per session, so every fire would be a miss. A cache that serves the wrong context is worse than a slow hook.
@@ -2823,6 +2853,7 @@ These remain after this tag; tracked for 0.2.1+ / agents-cli companions:
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **PR/issue visual evidence now routes through `agents share`, so screenshots and recordings embed inline headlessly.** The `truly-agentic-git-workflow` "Open with evidence attached" and "Attaching evidence on GitHub — the mechanics" sections made web drag-drop the only inline-embed path — a browser-bound step an agent can't do headlessly, so agents skipped the visual. `agents artifacts share <file>` publishes any static asset (PNG/JPEG/GIF/WebP screenshot, MP4/MOV/WebM recording, PDF) to the user's Cloudflare R2 and returns a public URL that renders via `![caption](url)`, needing no browser. The mechanics list is reordered — `agents artifacts share` primary, drag-drop the fallback, then comment-after-the-fact, then the host:path last resort — the "ships a picture" bullet now names the command and asks for before/after stills, and the confidentiality rule is kept (public share is for shareable proof only, never a transcript or a secret). Paired with agents-cli's fix that content-types static media (`agents artifacts share` served PNG/MP4 as `application/octet-stream`, which GitHub's camo proxy refuses to render). `rule.md` + composed `AGENTS.md` updated in lockstep.
 - **Historical context commands now keep the resolved source machine attached to the transcript read.** `/recap <selector>` passes the metadata-only resolver's full ID and machine to its isolated read-only subagent, which reads markdown and artifacts with `--host <machine>`; exit code 2 remains an incomplete fleet answer and cannot become a false match or no-match. `/continue <id> --device <machine>` (or `--host`) now parses the generated source locator and uses it when a dead session's transcript must be loaded from another box, while live attachment remains fleet-aware.
 - **The `verify-work-complete` Stop hook no longer loops sessions that are correctly waiting or genuinely blocked.** A fleet audit of the last ~6 days (1,594 sessions) found the open-PR gate fired **434×** across 82 sessions — 22 looped ≥10×, 7 ≥20× (one hit its usage limit mid-loop). Attribution was already precise (382/382 cited PRs were the session's own; no blind strands), so the defect was over-firing, not blindness. Three changes:
@@ -2857,6 +2888,7 @@ These remain after this tag; tracked for 0.2.1+ / agents-cli companions:
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Document `agents run --device auto` / `--host auto` across the system.** `code:loop`, `skills/run`, `rules/subrules/remote-fleet-dispatch.md`, and `plugins/code/README.md` now list automatic fleet placement as the default for "send to the fleet" — the CLI picks a reachable device by 14-day affinity + live headroom, degrading to local when no device is eligible. Named `--device <box>` is now reserved for tasks that must land on a specific machine.
 
 ## [0.1.89] - 2026-08-03
@@ -2869,6 +2901,7 @@ These remain after this tag; tracked for 0.2.1+ / agents-cli companions:
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **The `docs` skill's routing table no longer dead-ends on directory docs.** It had five subskills (user, technical, runbook, onboarding, changelog) and **zero** mentions of `AGENTS.md`, so an agent asked to document a directory was routed to `write-user.md` and never learned the pair exists. It now routes that case to `agents-md`, which owns both halves.
 - **`/recap` now transfers context from a selected historical session while preserving bare `/recap`.** `/recap <full-id|prefix|keywords>` resolves one prior session through `agents sessions`, delegates the raw transcript read to an isolated read-only subagent, and returns only the source goal, facts, decisions, progress, files, tests, unresolved questions, and explicitly historical last-known state. It does not resume the session, inherit its ID, or treat recorded state as current.
 
@@ -2876,6 +2909,7 @@ These remain after this tag; tracked for 0.2.1+ / agents-cli companions:
 
 ### Changed
 
+- **`plugins/fleet/commands/onboard.md`, `skills/run/SKILL.md` teach the folded fleet commands (PHNX-4818).** agents-cli removes `devices add`, `devices accounts` and `devices role` (phnx-labs/agi-cli#4276): register with `agents devices register`, check fleet accounts with `agents accounts list --fleet`, and mark a worker with `agents devices config <name> role worker`.
 - **Every directory now carries a `README.md` for humans and an `AGENTS.md` for agents, split by audience.** The docs had drifted into one inconsistent surface: `permissions/AGENTS.md` was a 114-line reference while its `README.md` was a 34-line pointer, `skills/README.md` listed 15 of the 20 shipped skills (missing `devices`, `escalate`, `mq`, `plan-render`, `visualize`), `commands/README.md` grouped commands under headings that no longer matched the files, and the root `README.md` restated the commands, skills, and plugins catalogs that belong in those directories. Adopting the split used by [mattpocock/skills](https://github.com/mattpocock/skills): **`README.md` is the human catalog** — what lives here plus a table of every item with a one-line description linked to its source — and **`AGENTS.md` is the agent's maintenance contract**, the invariants and what must stay in sync. New: root `AGENTS.md` (with `CLAUDE.md`/`GEMINI.md` symlinked to it, matching the convention `permissions/` and `rules/` already used), `commands/AGENTS.md`, `skills/AGENTS.md`, `hooks/AGENTS.md`, `plugins/AGENTS.md` + `plugins/README.md`, `cli/AGENTS.md` + `cli/README.md`, `routines/AGENTS.md` + `routines/README.md`, `subagents/README.md`, `webhooks/README.md`. Rewritten: the root, `commands/`, `skills/`, `hooks/`, `permissions/`, and `rules/` READMEs. The root README drops from 253 to ~150 lines by moving each catalog to the directory that owns it. Every relative link in the repo was verified to resolve.
 - **`rules/` is the documented exception and keeps its contract in `README.md`.** `rules/AGENTS.md` is not a maintenance file — it is the *composed ruleset* that syncs into every agent as its memory file, so a maintenance note written there would be injected into every agent's context on the fleet. `rules/README.md` now opens with that warning and holds the rule-authoring contract instead.
 

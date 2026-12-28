@@ -99,7 +99,7 @@ so and stop.
    tooling like `sessions` uses `bash -lc` but a bare box may lack the shim). If `agents ssh <target> 'agents --version'` fails while a login shell
    works, add the fleet-path block to the shell env (`~/.zshenv` on zsh) — the same shim
    the working nodes carry. (No sudo; only affects new shells.)
-7. **Register the device + sync the registry** — `agents devices add`/`sync` so the
+7. **Register the device + sync the registry** — `agents devices register <name> [user@host]`/`sync` so the
    target appears in the fleet, and re-sync on the orchestrator so it sees the target.
 8. **Agent auth** — follow **Minting agent auth yourself** below. For native OAuth, create/select the target's
    stable account slot, run the device flow on that target, and verify the resulting
@@ -229,7 +229,7 @@ Do not copy the resulting native credential between machines.
    ```
    Success means `grok#work` reports live with the expected email. A browser
    success page alone is not proof. Workers pick the durable credential up on
-   the next daemon tick (`agents devices accounts --agents grok --device <target>`).
+   the next daemon tick (`agents accounts list grok --fleet`).
 
 5. **Verify the supported provisioning path.** Durable named-account credentials
    propagate from the headed mint. Harnesses requiring per-device login use

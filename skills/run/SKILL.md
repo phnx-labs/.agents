@@ -283,7 +283,7 @@ agents run claude "summarize logs" --device auto --no-follow
 ```
 
 Use this as the default for "send this to the fleet" unless the task must land
-on a specific box. Mark worker machines with `agents devices role <name> worker`;
+on a specific box. Mark worker machines with `agents devices config <name> role worker`;
 once any worker is marked, automatic placement uses only marked workers. Mark
 the user's machine `personal` to exclude it. `agents config set auto.pool all`
 widens the pool past worker marks while still excluding personal devices.
