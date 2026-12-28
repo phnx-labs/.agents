@@ -2,7 +2,7 @@
 # rules-check.sh — audit (and with --apply, repair) the rules file each installed agent
 # version on THIS machine loads, without `agents sync`.
 #
-# `agents sync status` fingerprints rule sources, not the installed file, so a version file
+# `agents sync --status` fingerprints rule sources, not the installed file, so a version file
 # that drifted still reads synced. This check composes each version's ruleset with the
 # installed agents-cli's own code (composeRules, readMeta, the agent specs: same layers,
 # extra repos, YAML parser and per-version preset) and compares bytes. Metadata is read with

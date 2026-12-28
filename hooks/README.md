@@ -231,11 +231,8 @@ hooks:
     enabled: false
 ```
 
-An `agents hooks enable|disable <feature>` CLI that takes the public names is
-planned but **not shipped** — `agents hooks` currently has only
-`list|add|remove|view|profile`, so the YAML overlay above is the supported path.
-Do not document the CLI form here until it exists: bangcuts runs shell commands
-on by default, and an off-switch that errors is worse than no off-switch.
+No command turns a feature on or off: the YAML overlay above is the supported path. `agents inspect
+<target> --hooks` lists what is installed.
 
 Data-loss guards (`git-guard`, `rm-guard`, `large-file-add-guard`) should stay
 on unless you know why you're disabling them.

@@ -15,7 +15,7 @@ The standalone `@phnx-labs/computer-cli` package drives desktops: the local Mac 
 - **The local Mac** (no `--host`): [`references/macos.md`](references/macos.md). The user is usually working on that Mac; it says which verbs take their screen and keyboard and which do not. Read it before your first action.
 - **Linux or any desktop over VNC** (`--host vnc://…`): [`references/vnc.md`](references/vnc.md). Coordinate-only; everything there is read from screenshots.
 
-Install with `agents clis install computer` if `computer --version` fails.
+Install with `agents setup tools --tool computer` if `computer --version` fails.
 
 When your harness takes MCP servers, `computer mcp` (add `--host vnc://…` for a VNC desktop) serves these verbs as tools. Each input tool returns the screen after it in the same result, so one call acts and looks. Over VNC its coordinates are pixels of the latest screenshot it returned.
 

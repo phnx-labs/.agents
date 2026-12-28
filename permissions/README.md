@@ -9,7 +9,7 @@ Layered with `~/.agents/permissions/`: a same-named file in your user repo wins.
 ## How it fits together
 
 ```
-groups/*.yaml   ──build.sh──►  default.yaml  ──agents permissions add──►  each agent's config
+groups/*.yaml   ──build.sh──►  default.yaml  ──agents sync──►  each agent's config
   (you edit)                   (generated)
 ```
 
@@ -51,7 +51,7 @@ Select one at sync time with `AGENTS_PERMISSION_PRESET=sandbox`.
 ```bash
 vim permissions/groups/30-paths.yaml   # edit the right group
 bash permissions/build.sh              # regenerate default.yaml
-agents permissions add permissions/default.yaml -a claude --all -y
+agents sync claude@all --yes            # write it into every installed Claude
 ```
 
 For a machine-specific allow — an absolute path, a CLI only you have installed — put it in

@@ -43,7 +43,7 @@ shortcuts:
       agents teams logs <teammate>               # read a specific teammate
       agents teams disband <team>                # when synthesis is done
 
-    If you haven't used this before, run `agents teams --help` first. Run `agents teams doctor` to verify which CLIs are installed.
+    If you haven't used this before, run `agents teams --help` first. Run `agents doctor --teams` to verify which CLIs are installed.
 
     ---------------- ANGLES (pick at least 3, more if warranted) ------
     - PRODUCT — is this what the user actually needs? Does it beat the no-build alternative? Does it earn its complexity?
