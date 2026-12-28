@@ -42,14 +42,14 @@ Permission mode controls what the agent can do.
 | `plan` (default) | Read-only where supported. Unsupported harnesses warn and degrade to their safest native mode (usually writable `edit`); headless Kimi rejects `plan`. |
 | `edit` | Read + write files; prompts for shell / risky operations |
 | `auto` | Harness-native automatic approval: Claude/Copilot use the smart classifier, which still prompts for risky operations; Codex uses `approval_policy=never` over `edit`'s sandbox and never prompts at all; Droid uses `--auto high`; Kimi uses `--auto` interactively, while headless `-p` already auto-approves and emits no mode flag. |
-| `skip` | Last-resort bypass of every permission prompt. Direct exec uses the native unsafe flag; ACP selects a protocol permission option. `full` remains an alias. |
+| `skip` | Last-resort bypass of every permission prompt. Uses the harness's native unsafe flag. `full` remains an alias. |
 
 ```bash
 agents run kimi "fix lint errors in src/" --mode edit
 agents run codex "/work:commit" --mode auto          # run a command unattended, safely
 ```
 
-**Treat `skip` as a last resort.** In direct-exec runs (without `--acp`), agents-cli
+**Treat `skip` as a last resort.** For every run, agents-cli
 forwards the harness's native bypass flag; it does not add another safety layer. Prefer
 `auto` where it adds a safer automatic policy (smart classifier on Claude/Copilot,
 never-prompt over a retained sandbox on Codex, native high-auto mode on Droid, or
@@ -57,7 +57,7 @@ interactive Kimi), or `edit` everywhere else.
 For headless Kimi, `edit`, `auto`, and `skip` all use the same already-auto-approved
 `-p` behavior, so prefer `edit` rather than signaling a blanket bypass.
 
-| Harness | Direct-exec `--mode skip` becomes |
+| Harness | `--mode skip` becomes |
 |---|---|
 | Claude Code | `--dangerously-skip-permissions` |
 | Codex | `--dangerously-bypass-approvals-and-sandbox` (equivalent to `--yolo`) |
@@ -69,11 +69,6 @@ For headless Kimi, `edit`, `auto`, and `skip` all use the same already-auto-appr
 | Grok | `--always-approve` |
 | Kimi | `--yolo` interactively; no extra flag in headless `-p` runs, which already auto-approve |
 | Droid | `--skip-permissions-unsafe` |
-
-With `--acp`, these native flags are not used. agents-cli instead grants `skip`
-permission requests at the ACP protocol layer: it selects `allow_always` when offered,
-otherwise the first permission option offered by the server. The same last-resort
-warning applies.
 
 Codex has three managed permission profiles rather than a smart classifier. `edit`
 and `auto` share one sandbox — workspace plus common build caches, network enabled —
@@ -226,16 +221,6 @@ agents run claude "refactor shared utils" --add-dir ../shared --add-dir ../other
 agents run codex "..." --cwd /path/to/repo
 ```
 
-## ACP routing
-
-Route through the Agent Client Protocol (Zed integration).
-
-```bash
-agents run grok "..." --acp           # ACP-capable harness (see acp/harnesses registry)
-```
-
-Emits a unified event stream; ndjson when combined with `--json`.
-
 ## Run in the cloud instead
 
 `agents run` executes on this machine. To offload work to a remote backend — Rush Cloud (GitHub repo + branch, auto-opens a PR), Codex Cloud (pre-built env), or Factory pods — use `agents cloud run`:
@@ -308,7 +293,6 @@ widens the pool past worker marks while still excluding personal devices.
 | `--strategy pinned\|available\|balanced` | Version selection |
 | `--device <name>` | Run on a specific registered host/device |
 | `--device auto` | Let the CLI pick a reachable fleet box |
-| `--acp` | Route via Agent Client Protocol |
 
 For everything else, run `agents run --help`.
 
@@ -324,4 +308,4 @@ device that minted it and is never copied; workers receive only the durable
 credential the daemon syncs. Copy a provider bundle explicitly with
 `agents accounts sync <name> <device>`. The hidden `name` / `attach` /
 `connect` verbs still work this release and print their replacement.
-Accounts do not apply to cloud or lease placement.
+Accounts do not apply to cloud placement.
