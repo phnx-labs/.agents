@@ -36,7 +36,7 @@ A **DotAgents repo**: a directory of agent config that `agents-cli` reads. This 
 repo: hosts get it by **git pull of this repository** into the system layer.
 
 ```bash
-agents repo pull system    # fast-forward ~/.agents/.system to origin
+agents repos pull system    # fast-forward ~/.agents/.system to origin
 agents sync                # re-materialize hooks/rules/skills into agent homes
 ```
 
@@ -236,8 +236,8 @@ hooks:
 
 Then `agents sync`. See [`hooks/README.md`](./hooks/README.md#enabling-and-disabling-hooks).
 
-Details and the full hook catalog: [`hooks/README.md`](hooks/README.md). A first-class
-`agents hooks enable|disable` CLI is planned; YAML overlay is the supported path today.
+Details and the full hook catalog: [`hooks/README.md`](hooks/README.md). The
+YAML overlay is how a hook is turned on or off.
 
 ## How a change reaches your agents
 
@@ -254,19 +254,19 @@ step that does not run on launch.
 
 | I want to… | Command |
 |---|---|
-| Update the shipped defaults | `agents repo pull system` |
+| Update the shipped defaults | `agents repos pull system` |
 | Update everything, then re-materialize | `agents sync` |
 | Sync into one agent, or every version of it | `agents sync claude` · `agents sync claude@all` |
-| Rebuild homes with no git or network | `agents repo refresh` |
+| Rebuild homes with no git or network | `agents sync --local` |
 | Heal every gap across every installed version | `agents doctor --fix` |
-| Add an opt-in extras bundle | `agents repo add gh:owner/.agents-work` |
+| Add an opt-in extras bundle | `agents repos add gh:owner/.agents-work` |
 
 ### Is it out of date?
 
 `agents doctor` is the one place that collects every drift warning, and it reports two
 independent kinds of "out of date":
 
-- **Repo behind origin** — a *source* layer is outdated → `agents repo pull system`.
+- **Repo behind origin** — a *source* layer is outdated → `agents repos pull system`.
 - **Materialization drift** — the source changed but the agent homes weren't rebuilt. The
   **Sync status** section labels each installed version `fresh`, `stale` (sources changed
   since last sync → `agents sync`), or `cold` (never synced).
@@ -292,9 +292,9 @@ Two supported paths — both keep this repo pull-only:
 2. **Add a whole bundle.** Register another repo that merges above system, below your user
    repo:
    ```bash
-   agents repo add gh:phnx-labs/.agents-extras   # /verify, /animate, /image, /compose
-   agents repo list
-   agents repo disable extras                     # turn off without deleting
+   agents repos add gh:phnx-labs/.agents-extras   # /verify, /animate, /image, /compose
+   agents repos list
+   agents repos disable extras                     # turn off without deleting
    ```
 
 Extras are kept out of the system layer on purpose: they carry heavier dependencies and paid

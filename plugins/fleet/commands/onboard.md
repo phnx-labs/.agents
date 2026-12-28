@@ -18,7 +18,7 @@ in this doc over the live tool.** Your job is to hit the *goal* below using *wha
 the current CLI offers* — so at run time:
 
 - Read the map first: `agents --help`, then `agents <area> --help` for each area you
-  touch (`setup`, `add`, `import`, `repos`, `repo`, `devices`, `accounts`, `secrets`,
+  touch (`setup`, `add`, `repos`, `repo`, `devices`, `accounts`, `secrets`,
   `profiles`, `doctor`, `inspect`, `view`).
 - **`agents doctor` on the target is your ground truth** for what's present vs missing,
   before and after. **`agents setup`** is the interactive first-time bootstrap — prefer
@@ -84,22 +84,22 @@ so and stop.
 2. **Bootstrap** — prefer `agents setup` on a bare box (it walks agent install + config
    sync, including the `browser`/`computer`/`secrets`/`term` standalone-tool phases).
    Otherwise proceed with the primitives. After the system repo is on the box, install
-   the standalone host CLIs agents-cli no longer ships as engines with `agents clis
-   install` (or the matching `agents setup <tool>`): `secrets` (PHNX-3989), `computer`
+   the standalone host CLIs agents-cli no longer ships as engines with `agents setup
+   tools` (or one with `--tool <name>`): `secrets` (PHNX-3989), `computer`
    (PHNX-4075), and `term` (the PTY engine this onboard flow drives — PHNX-4091/4092;
-   `agents setup term` installs `@phnx-labs/term-cli`). Confirm with `secrets --version`,
+   `agents setup tools --tool term` installs `@phnx-labs/term-cli`). Confirm with `secrets --version`,
    `computer --version`, `term --version`.
-3. **Agent CLIs** — `agents add <agent>` (or `agents import` to adopt an existing global
+3. **Agent CLIs** — `agents add <agent>` (or `agents add --import` to adopt an existing global
    install) for each agent the fleet runs (claude, codex, …).
 4. **Repos** — register + clone the DotAgent repos: `agents repos add` for each (and/or
-   `agents repo pull system` for the system repo). Match the reference's repo set.
+   `agents repos pull system` for the system repo). Match the reference's repo set.
 5. **Fleet SSH key** — install the shared Ed25519 from its `secrets` bundle so
    git and node-to-node SSH work (explicit auth — see the hard line).
 6. **Non-interactive PATH** — ensure agents-cli resolves in a *non-login* shell (fleet
    tooling like `sessions` uses `bash -lc` but a bare box may lack the shim). If `agents ssh <target> 'agents --version'` fails while a login shell
    works, add the fleet-path block to the shell env (`~/.zshenv` on zsh) — the same shim
    the working nodes carry. (No sudo; only affects new shells.)
-7. **Register the device + sync the registry** — `agents devices add`/`sync` so the
+7. **Register the device + sync the registry** — `agents devices register <name> [user@host]`/`sync` so the
    target appears in the fleet, and re-sync on the orchestrator so it sees the target.
 8. **Agent auth** — follow **Minting agent auth yourself** below. For native OAuth, create/select the target's
    stable account slot, run the device flow on that target, and verify the resulting
@@ -117,7 +117,7 @@ so and stop.
   peer can `agents ssh` the target (proves the fleet SSH key took — the exact thing that
   was broken before the mesh fix).
 - `agents accounts list` on the target shows the expected accounts.
-- Inspect the target’s registered repos with `agents repo list --device <target>`
+- Inspect the target’s registered repos with `agents repos list --device <target>`
   and report any missing repositories or local drift.
 
 ### 5. Report
@@ -229,7 +229,7 @@ Do not copy the resulting native credential between machines.
    ```
    Success means `grok#work` reports live with the expected email. A browser
    success page alone is not proof. Workers pick the durable credential up on
-   the next daemon tick (`agents devices accounts --agents grok --device <target>`).
+   the next daemon tick (`agents accounts list grok --fleet`).
 
 5. **Verify the supported provisioning path.** Durable named-account credentials
    propagate from the headed mint. Harnesses requiring per-device login use

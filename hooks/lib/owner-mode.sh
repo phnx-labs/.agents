@@ -16,7 +16,7 @@
 #   * env AGENTS_MERGE_TRUSTED_OWNER_IDS (whitespace/newline separated);
 #   * the USER-LAYER file ${HOME}/.agents/trusted-owner-ids — where a fleet opts
 #     ITSELF in. It lives OUTSIDE the pull-only system mirror (~/.agents/.system),
-#     so it survives `agents repo pull system` and is never shared upstream;
+#     so it survives `agents repos pull system` and is never shared upstream;
 #   * the system-layer file passed by the caller
 #     (rules/subrules/gh-merge-guard/trusted-owner-ids) — SHIPPED EMPTY as a
 #     documented template so the upstream mirror grants no fleet by default.

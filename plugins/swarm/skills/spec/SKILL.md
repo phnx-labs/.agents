@@ -104,7 +104,7 @@ Rules that keep a spec honest and useful:
 
 ## 5. Verify — the swarm describes it blind, and checks it against the code
 
-Fan out via `agents teams` (mechanics in the `teams` skill). Check who's signed in (`agents teams doctor` / `agents view --json`), then run **two kinds of verification**, sized by judgment (more agents for a wide or load-bearing capability):
+Fan out via `agents teams` (mechanics in the `teams` skill). Check who's signed in (`agents doctor --teams` / `agents view --json`), then run **two kinds of verification**, sized by judgment (more agents for a wide or load-bearing capability):
 
 **a. Blind independent descriptions** — spawn 1–2 agents on **different** providers than yourself (`--mode plan`, read-only). Give each the capability boundary and the key files, but **NOT your draft**. Ask each to independently describe how the capability behaves from the code alone. Divergence is the signal:
 - Behavior they described that you missed → a real gap in your spec.

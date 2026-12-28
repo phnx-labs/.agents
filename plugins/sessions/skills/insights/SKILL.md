@@ -55,8 +55,9 @@ user explicitly wants coaching prose from aggregate counts.
 **First-run / low coverage:**
 
 - `agents insights` caches facets; `--refresh` only if numbers look stale.
-- `agents insights resources` may need `agents daemon index backfill resources` once when coverage
-  is low — run it, then re-query; say so in the recap.
+- `agents insights resources` reports low coverage while the agents daemon is still folding
+  historical sessions in (a bounded batch per tick, no command); check it runs with
+  `agents daemon`, and say coverage was partial in the recap.
 
 ## What to return
 

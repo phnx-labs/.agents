@@ -13,7 +13,7 @@ The user is usually working on the same Mac. **Element mode does not take over t
 
 ## Setup and policy
 
-Install the standalone command with `agents clis install computer` if it is missing. Agents' setup wizard also installs it; the engine is not bundled with Agents CLI. `computer --version` checks the installed engine. Helper setup and macOS permissions remain separate from npm installation.
+Install the standalone command with `agents setup tools --tool computer` if it is missing. Agents' setup wizard also installs it; the engine is not bundled with Agents CLI. `computer --version` checks the installed engine. Helper setup and macOS permissions remain separate from npm installation.
 
 ```bash
 computer status     # installed? daemon running? trust granted? policy?

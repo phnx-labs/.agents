@@ -46,7 +46,7 @@ If the bug could involve external behavior (a library version's quirk, an API co
 
 ## 4. Verify — blinded, scaled to the bug, on the worker boxes
 
-Fan out via `agents teams` (mechanics in the `teams` skill). First check who's available (`agents teams doctor` / `agents view --json`), then **mix different model providers** — the diversity is the whole point; two of the same model agreeing proves nothing. Dispatch verifiers to the worker boxes by default (`--device yosemite-s0,yosemite-s1`, or `--device auto`) to keep the interactive machine responsive.
+Fan out via `agents teams` (mechanics in the `teams` skill). First check who's available (`agents doctor --teams` / `agents view --json`), then **mix different model providers** — the diversity is the whole point; two of the same model agreeing proves nothing. Dispatch verifiers to the worker boxes by default (`--device yosemite-s0,yosemite-s1`, or `--device auto`) to keep the interactive machine responsive.
 
 **Scale the verifier count to the bug, by judgment** (not a fixed number):
 - Trivial / single-file → 1 independent check, or skip the swarm and just prove it yourself.
