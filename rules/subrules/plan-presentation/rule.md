@@ -1,5 +1,3 @@
 # Planning
 
-For a change proposal or native plan mode, load `swarm:plan` (the `plan` skill
-on harnesses with flattened plugin skills). It owns the planning contract;
-`artifacts` owns rendering, inspection, and independent presentation review.
+- For a change proposal or plan mode, load `swarm:plan` (`plan` on harnesses with flat skill names); it owns the planning contract and `artifacts` owns rendering.
