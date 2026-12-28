@@ -1,12 +1,12 @@
 # fleet plugin
 
 Fleet-wide operations across every machine you've registered with `agents devices`.
-Curated, tested recipes on top of the `agents devices` / `agents repo` primitives —
+Curated, tested recipes on top of the `agents devices` / `agents repos` primitives —
 the value is the exact sequence, the per-platform handling, and the guardrails, so no
 one has to re-derive them live.
 
 This plugin manages the *fleet as a whole* (keeping many machines in parity). For
-single-machine repo/agent management use the built-in `agents repos` / `agents repo`
+single-machine repo/agent management use the built-in `agents repos`
 commands; for wiring up SSH/Tailscale access use `agents devices --help`
 (`sync` / `register` / `config`) — the fleet device registry is also injected into every
 session by the device-topology session-start hook.

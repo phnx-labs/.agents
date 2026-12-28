@@ -29,7 +29,7 @@ blocks a 3rd same-harness teammate on a multi-harness machine unless the
 brief states `single-harness: <capability reason>` — mixed is the default,
 monoculture is the documented exception.
 
-`agents teams doctor` reads sign-in from installed config, not a live call, so stale
+`agents doctor --teams` reads sign-in from installed config, not a live call, so stale
 auth can report signed-in and still fail at spawn. Before a load-bearing run,
 smoke-test each harness: `agents run <agent> --mode skip --timeout 1m "Reply with exactly OK"`.
 
@@ -106,15 +106,13 @@ agents teams start my-feature --watch
 | `add` | Add a teammate | `agents teams add my-team claude "Task" --name role` |
 | `start` | Launch pending teammates | `agents teams start my-team --watch` |
 | `status` | Check who's working | `agents teams status my-team` |
-| `active` | List every teammate running right now, across all teams | `agents teams active` |
-| `resume` | Resume a stopped teammate — re-enter its own session with a message | `agents teams resume my-team backend "review's in — merge it"` |
+| `list --active` | List every teammate running right now, across all teams | `agents teams list --active` |
 | `message` | Send a follow-up: steers a running teammate, resumes a stopped one | `agents teams message my-team qa "skip the flaky test"` |
-| `stop` | Stop a running teammate (resume it later with `resume`) | `agents teams stop my-team frontend` |
-| `pr-watch` | Watch the PRs a team opened and react (fix red CI / review comments) | `agents teams pr-watch my-team` |
+| `stop` | Stop a running teammate (resume it later with `message`) | `agents teams stop my-team frontend` |
 | `logs` | Read teammate output | `agents teams logs my-team frontend` |
-| `remove` | Remove a stopped teammate's logs | `agents teams remove my-team frontend` |
+| `disband` | Remove a stopped teammate's logs | `agents teams disband my-team frontend` |
 | `disband` | Stop all and remove | `agents teams disband my-team` |
-| `doctor` | Check installed agents | `agents teams doctor` |
+| `agents doctor --teams` | Check installed agents | `agents doctor --teams` |
 
 ## DAG Dependencies
 
@@ -291,18 +289,21 @@ says `FAILED`, or to decide whether to `resume` a stalled teammate.
 ### A teammate that stalls is yours to restart
 
 `agents teams status` showing `RUNNING · 27 minutes · 50 tools` with no branch push
-is a stall, not progress. Nudge it (`agents teams resume`, below) or stop and
+is a stall, not progress. Nudge it (`agents teams message`, below) or stop and
 re-dispatch it. Waiting longer is not monitoring.
 
 ## Resume / Message a Teammate
 
-A teammate often stops with more to do — a PR left open awaiting review, a headless run that hit a turn cap, a task worth redirecting. `agents teams resume` re-enters that teammate's **own** session with your message as the next user turn, so it picks up with full context instead of you finishing by hand or spawning a fresh, context-less teammate.
+A teammate often stops with more to do — a PR left open awaiting review, a headless run that hit a turn cap, a task worth redirecting. `agents teams message` re-enters that teammate's **own** session with your message as the next user turn, so it picks up with full context instead of you finishing by hand or spawning a fresh, context-less teammate.
 
 ```bash
 # Nudge a teammate that stopped with its PR open:
-agents teams resume my-feature backend "review's in — rebase-merge the PR, then release"
+agents teams message my-feature backend "review's in — rebase-merge the PR, then release"
 
-# teams message is the same command, auto-routed by the teammate's state:
+# Omit the message to continue a stopped teammate’s assignment.
+agents teams message my-feature backend
+
+# Steer a running teammate:
 agents teams message my-feature qa "skip the flaky screenshot test for now"
 ```
 

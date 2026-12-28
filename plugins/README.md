@@ -63,9 +63,9 @@ Plugins here are registered in
 every installed agent version on `agents sync`. To add a bundle from elsewhere:
 
 ```bash
-agents repo add gh:phnx-labs/.agents-extras   # heavier, key-required workflows
-agents repo list
-agents repo disable extras                     # turn off without deleting
+agents repos add gh:phnx-labs/.agents-extras   # heavier, key-required workflows
+agents repos list
+agents repos disable extras                     # turn off without deleting
 ```
 
 ---

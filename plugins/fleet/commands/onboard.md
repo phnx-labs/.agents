@@ -92,7 +92,7 @@ so and stop.
 3. **Agent CLIs** — `agents add <agent>` (or `agents import` to adopt an existing global
    install) for each agent the fleet runs (claude, codex, …).
 4. **Repos** — register + clone the DotAgent repos: `agents repos add` for each (and/or
-   `agents repo pull system` for the system repo). Match the reference's repo set.
+   `agents repos pull system` for the system repo). Match the reference's repo set.
 5. **Fleet SSH key** — install the shared Ed25519 from its `secrets` bundle so
    git and node-to-node SSH work (explicit auth — see the hard line).
 6. **Non-interactive PATH** — ensure agents-cli resolves in a *non-login* shell (fleet
@@ -117,7 +117,7 @@ so and stop.
   peer can `agents ssh` the target (proves the fleet SSH key took — the exact thing that
   was broken before the mesh fix).
 - `agents accounts list` on the target shows the expected accounts.
-- Inspect the target’s registered repos with `agents repo list --device <target>`
+- Inspect the target’s registered repos with `agents repos list --device <target>`
   and report any missing repositories or local drift.
 
 ### 5. Report
