@@ -18,7 +18,7 @@ in this doc over the live tool.** Your job is to hit the *goal* below using *wha
 the current CLI offers* — so at run time:
 
 - Read the map first: `agents --help`, then `agents <area> --help` for each area you
-  touch (`setup`, `add`, `import`, `repos`, `repo`, `devices`, `accounts`, `secrets`,
+  touch (`setup`, `add`, `repos`, `repo`, `devices`, `accounts`, `secrets`,
   `profiles`, `doctor`, `inspect`, `view`).
 - **`agents doctor` on the target is your ground truth** for what's present vs missing,
   before and after. **`agents setup`** is the interactive first-time bootstrap — prefer
@@ -89,7 +89,7 @@ so and stop.
    (PHNX-4075), and `term` (the PTY engine this onboard flow drives — PHNX-4091/4092;
    `agents setup term` installs `@phnx-labs/term-cli`). Confirm with `secrets --version`,
    `computer --version`, `term --version`.
-3. **Agent CLIs** — `agents add <agent>` (or `agents import` to adopt an existing global
+3. **Agent CLIs** — `agents add <agent>` (or `agents add --import` to adopt an existing global
    install) for each agent the fleet runs (claude, codex, …).
 4. **Repos** — register + clone the DotAgent repos: `agents repos add` for each (and/or
    `agents repo pull system` for the system repo). Match the reference's repo set.
