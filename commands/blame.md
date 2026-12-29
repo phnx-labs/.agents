@@ -1,5 +1,5 @@
 ---
-description: Trace a product regression to the change — and the agent/session — that caused it. A feature that worked before and silently broke: find the culprit change, the removed/skipped test that let it through, and who did it. Read-only forensics, no side effects.
+description: Trace a product regression to the change — and the agent/session — that caused it. A feature that worked before and silently broke? Find the culprit change, the removed/skipped test that let it through, and who did it. Read-only forensics, no side effects.
 ---
 
 Blame a regression: $ARGUMENTS
